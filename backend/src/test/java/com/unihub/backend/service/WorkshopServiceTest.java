@@ -54,6 +54,9 @@ class WorkshopServiceTest {
     @Mock
     private WorkshopWaitlistService waitlist;
 
+    @Mock
+    private WorkshopAuditService audit;
+
     @InjectMocks
     private WorkshopService workshopService;
 

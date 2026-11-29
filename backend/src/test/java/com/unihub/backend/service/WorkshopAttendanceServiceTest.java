@@ -61,6 +61,9 @@ class WorkshopAttendanceServiceTest {
     @Mock private RoomRepository        roomRepository;
     @Mock private SeatLockingService    seatLockingService;
 
+    @Mock
+    private WorkshopAuditService audit;
+
     @InjectMocks
     private WorkshopService workshopService;
 

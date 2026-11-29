@@ -59,6 +59,11 @@ class SandboxRefundIntegrationTest {
         assertThat(replay.refundId()).isEqualTo(id);
         assertThat(replay.status()).isEqualTo("SUCCEEDED");
         assertThat(replay.refundReference()).startsWith("SANDBOX-");
+        assertThat(jdbc.queryForList("""
+                SELECT action FROM workshop_audit_events WHERE target_id = ?
+                AND action IN ('SANDBOX_REFUND_REQUESTED', 'SANDBOX_REFUND_OUTCOME') ORDER BY id
+                """, String.class, Long.toString(payment)))
+                .containsExactly("SANDBOX_REFUND_REQUESTED", "SANDBOX_REFUND_OUTCOME");
         assertThat(jdbc.queryForObject("""
                 SELECT count(*) FROM mock_refund_operations m JOIN payment_refunds f ON f.provider_key = m.provider_key
                 WHERE f.payment_id = ?

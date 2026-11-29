@@ -48,6 +48,7 @@ public class WorkshopService {
     private final PaymentRepository paymentRepository;
     private final ApplicationEventPublisher eventPublisher;
     private final WorkshopWaitlistService waitlist;
+    private final WorkshopAuditService audit;
 
     // ────────────── Admin ──────────────
 
@@ -241,6 +242,7 @@ public class WorkshopService {
     @Transactional
     public WorkshopResponse updateWorkshop(Long id, WorkshopRequest request) {
         Workshop workshop = findWorkshopForUpdate(id);
+        var previousSchedule = Schedule.snapshot(workshop);
 
         // 1. Lookup Room (maybe the same or different)
         Room room = findRoomOrThrow(request.roomId());
@@ -308,8 +310,22 @@ public class WorkshopService {
         if (hasWaitlist) {
             waitlist.rescheduleLocked(saved);
         }
+        var updatedSchedule = Schedule.snapshot(workshop);
+        if (!previousSchedule.equals(updatedSchedule)) {
+            audit.record(id, WorkshopAuditService.Action.SCHEDULE_UPDATED, id.toString(),
+                    "Before: " + previousSchedule + " | After: " + updatedSchedule);
+        }
 
         return toResponse(saved);
+    }
+
+    private record Schedule(Long roomId, LocalDateTime starts, LocalDateTime ends,
+                            LocalDateTime registrationStarts, LocalDateTime registrationEnds) {
+        static Schedule snapshot(Workshop workshop) {
+            Long roomId = workshop.getRoom() == null ? null : workshop.getRoom().getId();
+            return new Schedule(roomId, workshop.getStartTime(), workshop.getEndTime(),
+                    workshop.getRegistrationStartTime(), workshop.getRegistrationEndTime());
+        }
     }
 
     @Transactional
@@ -345,6 +361,7 @@ public class WorkshopService {
         requireAvailableRoom(room.getId(), id, workshop.getStartTime(), workshop.getEndTime());
         workshop.setStatus("PUBLISHED");
         workshopRepository.save(workshop);
+        audit.record(id, WorkshopAuditService.Action.WORKSHOP_PUBLISHED, id.toString(), "");
         log.info("Workshop {} has been published.", id);
     }
 
@@ -387,6 +404,8 @@ public class WorkshopService {
                 id, paidCount);
 
         workshop.setRemainingSlots(workshop.getTotalSlots());
+        audit.record(id, WorkshopAuditService.Action.WORKSHOP_CANCELLED, id.toString(),
+                "cancelledRegistrations=" + cancelledCount + ", completedPayments=" + paidCount);
 
         if (workshop.getPrice() != null && workshop.getPrice() > 0 && paidCount > 0) {
             log.info("Workshop {} (price={}): {} paid registrant(s) flagged for refund notice.",

@@ -225,7 +225,7 @@ public interface RegistrationRepository extends JpaRepository<Registration, Long
             where r.workshop.id = :workshopId
               and r.status = 'SUCCESS'
             order by (case when cr is not null then 1 else 0 end) desc,
-                     r.createdAt asc
+                     r.createdAt asc, r.id
             """)
     Page<Registration> findAttendancesByWorkshopId(
             @Param("workshopId") Long workshopId,

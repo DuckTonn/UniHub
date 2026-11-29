@@ -13,6 +13,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.Optional;
 import java.util.UUID;
@@ -23,15 +24,20 @@ public class SandboxRefundService {
     private static final int MAX_ATTEMPTS = 5;
 
     private final JdbcClient jdbc;
+    private final WorkshopAuditService audit;
+    private final TransactionTemplate transaction;
     private final boolean accepting;
     private final boolean workerEnabled;
     private final long workshopId;
 
-    public SandboxRefundService(JdbcClient jdbc, Environment environment,
+    public SandboxRefundService(JdbcClient jdbc, Environment environment, WorkshopAuditService audit,
+                                TransactionTemplate transaction,
                                 @Value("${app.sandbox-refunds.enabled}") boolean enabled,
                                 @Value("${app.sandbox-refunds.worker-enabled}") boolean workerEnabled,
                                 @Value("${app.sandbox-refunds.workshop-id}") long workshopId) {
         this.jdbc = jdbc;
+        this.audit = audit;
+        this.transaction = transaction;
         boolean mock = !environment.acceptsProfiles(Profiles.of("prod"))
                 && "MOCK".equals(environment.getProperty("app.payment-gateway.provider"));
         this.accepting = mock && enabled && workerEnabled;
@@ -84,6 +90,8 @@ public class SandboxRefundService {
         if (inserted == 0) {
             return findRequest(paymentId, key).orElseThrow(() -> new ConflictException("Refund already exists"));
         }
+        audit.record(payment.workshopId(), WorkshopAuditService.Action.SANDBOX_REFUND_REQUESTED,
+                Long.toString(paymentId), "refundId=" + id, adminId);
         log.info("Sandbox refund queued: refundId={} paymentId={}", id, paymentId);
         return new RefundResponse(id, "PENDING", null);
     }
@@ -165,11 +173,23 @@ public class SandboxRefundService {
     }
 
     private void finish(Job job, String status, String reference, String failureCode) {
-        int updated = jdbc.sql("""
-                UPDATE payment_refunds SET status = ?, refund_reference = ?, failure_code = ?,
-                    lease_until = NULL, updated_at = now() WHERE id = ? AND attempts = ?
-                """).params(status, reference, failureCode, job.id(), job.attempt()).update();
-        if (updated == 1) {
+        Boolean updated = transaction.execute(result -> {
+            var workshop = jdbc.sql("""
+                    UPDATE payment_refunds f SET status = :status, refund_reference = :reference, failure_code = :failure,
+                        lease_until = NULL, updated_at = now()
+                    FROM payments p JOIN registrations r ON r.id = p.registration_id
+                    WHERE f.payment_id = p.id AND f.id = :id AND f.attempts = :attempt
+                      AND f.status = 'PROCESSING' AND f.lease_until IS NOT NULL
+                    RETURNING r.workshop_id
+                    """).param("status", status).param("reference", reference, java.sql.Types.VARCHAR)
+                    .param("failure", failureCode, java.sql.Types.VARCHAR)
+                    .param("id", job.id()).param("attempt", job.attempt()).query(Long.class).optional();
+            workshop.ifPresent(id -> audit.record(id, WorkshopAuditService.Action.SANDBOX_REFUND_OUTCOME,
+                    Long.toString(job.paymentId()), "refundId=" + job.id() + ", status="
+                            + (failureCode == null ? status : failureCode)));
+            return workshop.isPresent();
+        });
+        if (Boolean.TRUE.equals(updated)) {
             log.info("Sandbox refund outcome: refundId={} paymentId={} status={} failureCode={}",
                     job.id(), job.paymentId(), status, failureCode);
         }

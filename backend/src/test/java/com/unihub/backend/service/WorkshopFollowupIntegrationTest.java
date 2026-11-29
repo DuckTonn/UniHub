@@ -142,6 +142,10 @@ class WorkshopFollowupIntegrationTest {
         assertThat(call("POST", revoke, admin, "ADMIN", "{\"reason\":\"Retry must preserve reason\"}").statusCode()).isEqualTo(204);
         assertThat(jdbc.queryForObject("SELECT revocation_reason FROM workshop_certificates WHERE registration_id = ?",
                 String.class, registration)).isEqualTo("Incorrect attendance");
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM workshop_audit_events
+                WHERE workshop_id = ? AND action = 'CERTIFICATE_REVOKED' AND actor_id = ? AND detail = ''
+                """, Long.class, workshop, admin)).isEqualTo(1L);
         assertThat(body(call("GET", verify, null, null, null))).contains("REVOKED");
         assertThat(call("GET", download, owner, "STUDENT", null).statusCode()).isEqualTo(404);
     }

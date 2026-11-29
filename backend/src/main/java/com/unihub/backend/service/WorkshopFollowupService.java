@@ -29,6 +29,7 @@ public class WorkshopFollowupService {
     private static final int MIN_REPORT_SIZE = 5;
     private final JdbcClient jdbc;
     private final WorkshopRepository workshops;
+    private final WorkshopAuditService audit;
 
     @Value("${app.followup.feedback-enabled}")
     private boolean feedbackEnabled;
@@ -182,11 +183,15 @@ public class WorkshopFollowupService {
                 .param("workshop", workshopId).param("id", registrationId).query(Boolean.class).single()) {
             throw new ResourceNotFoundException("Certificate not found");
         }
-        jdbc.sql("""
+        int changed = jdbc.sql("""
                 UPDATE workshop_certificates SET revoked_at = now(), revoked_by = :admin, revocation_reason = :reason
                 WHERE workshop_id = :workshop AND registration_id = :id AND revoked_at IS NULL
                 """).param("workshop", workshopId).param("id", registrationId).param("admin", adminId)
                 .param("reason", reason.strip()).update();
+        if (changed == 1) {
+            audit.record(workshopId, WorkshopAuditService.Action.CERTIFICATE_REVOKED,
+                    Long.toString(registrationId), "", adminId);
+        }
     }
 
     public Certificate certificate(long registrationId, long userId) {

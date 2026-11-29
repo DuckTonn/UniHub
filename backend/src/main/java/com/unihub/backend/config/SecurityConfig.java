@@ -51,6 +51,8 @@ public class SecurityConfig {
                         .requestMatchers("/actuator/health/**", "/actuator/prometheus").permitAll()
                         .requestMatchers("/api/test").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/admin/email-deliveries").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/v1/admin/workshops/*/audit-log",
+                                "/api/v1/admin/workshops/*/attendances/export.csv").hasRole("ADMIN")
                         .requestMatchers("/api/v1/auth/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/certificates/verify/*").permitAll()
                         .requestMatchers("/api/v1/admin/workshops/*/feedback-summary",
