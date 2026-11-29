@@ -42,6 +42,7 @@ export const test = base.extend({
                 read: true, createdAt: '2026-06-14T08:00:00Z', channel: 'IN_APP', status: 'SUCCESS' },
         ];
         let interruptFirstRead = true;
+        let waitlistEntry = null;
 
         await page.clock.setFixedTime(fixedTime);
         await page.route('**/api/v1/**', async (route) => {
@@ -79,6 +80,29 @@ export const test = base.extend({
             }
             if (method === 'GET' && path === '/me/registrations/upcoming') {
                 return paginate(registrations.filter((item) => item.status !== 'PENDING'));
+            }
+            if (method === 'GET' && path === '/me/workshop-waitlist') {
+                return paginate(waitlistEntry ? [waitlistEntry] : []);
+            }
+            if (path === '/workshops/3/waitlist/me') {
+                if (method === 'PUT') waitlistEntry ??= { id: 91, workshopId: 3, title: workshops[2].title, status: 'WAITING' };
+                if (method === 'DELETE' && waitlistEntry) waitlistEntry.status = 'LEFT';
+                return waitlistEntry && method !== 'DELETE' ? reply(waitlistEntry) : route.fulfill({ status: 204 });
+            }
+            if (method === 'POST' && path === '/workshops/3/waitlist/offers/91/accept') {
+                if (waitlistEntry?.status !== 'OFFERED') return reply({ message: 'This waitlist offer has expired' }, 409);
+                waitlistEntry.status = 'ACCEPTED';
+                const qrCode = 'QR-E2E-WAITLIST';
+                registrations.push(booking(workshops[2], {
+                    status: 'SUCCESS', qrCode, freeBookingCancellableUntil: times.registrationEndTime,
+                }));
+                return reply({ qrCode });
+            }
+            if (method === 'DELETE' && path === '/me/registrations/3/free-booking') {
+                const index = registrations.findIndex((item) => item.registrationId === 3);
+                if (index !== -1) registrations.splice(index, 1);
+                waitlistEntry.status = 'CANCELLED';
+                return route.fulfill({ status: 204 });
             }
             if (method === 'GET' && path === '/me/registrations/1/calendar.ics') {
                 return route.fulfill({ contentType: 'text/calendar', body: 'BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n' });
@@ -143,6 +167,9 @@ export const test = base.extend({
 
         calls.verifyHostedPayment = () => {
             Object.assign(registrations[0], { status: 'SUCCESS', qrCode: 'QR-E2E-HOSTED' });
+        };
+        calls.offerSeat = () => {
+            Object.assign(waitlistEntry, { status: 'OFFERED', offerExpiresAt: '2026-06-15T08:15:00Z' });
         };
         calls.prepareUpcoming = () => {
             registrations.push(booking(workshops[0], { status: 'SUCCESS', qrCode: 'QR-E2E-UPCOMING', roomName: 'Innovation Lab' }));

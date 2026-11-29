@@ -47,6 +47,7 @@ public class WorkshopService {
     private final RegistrationRepository registrationRepository;
     private final PaymentRepository paymentRepository;
     private final ApplicationEventPublisher eventPublisher;
+    private final WorkshopWaitlistService waitlist;
 
     // ────────────── Admin ──────────────
 
@@ -249,6 +250,7 @@ public class WorkshopService {
 
         int oldTotalSlots = workshop.getTotalSlots();
         long occupied = registrationRepository.countByWorkshopIdAndStatusIn(id, List.of("PENDING", "SUCCESS"));
+        boolean hasWaitlist = waitlist.hasActive(id);
         if ("PUBLISHED".equals(workshop.getStatus())) {
             requireAvailableRoom(room.getId(), id, request.startTime(), request.endTime());
         }
@@ -267,10 +269,17 @@ public class WorkshopService {
         }
 
         // Price change validation: Cannot change price if there are already active or successful registrations
-        if (request.price() != null && !request.price().equals(workshop.getPrice())) {
+        long price = request.price() != null ? request.price() : 0L;
+        if (price != workshop.getPrice()) {
+            if (hasWaitlist) {
+                throw new ConflictException("Cannot update price while this workshop has an active waitlist");
+            }
             if (registrationRepository.existsByWorkshopIdAndStatusIn(id, List.of("SUCCESS", "PENDING"))) {
                 throw new ConflictException("Cannot update price because this workshop already has active or successful registrations");
             }
+        }
+        if (hasWaitlist && request.registrationStartTime().isAfter(LocalDateTime.now())) {
+            throw new ConflictException("Cannot postpone registration while the workshop has an active waitlist");
         }
 
         String speaker = (request.speaker() == null || request.speaker().isBlank()) ? "TBD" : request.speaker().trim();
@@ -282,12 +291,13 @@ public class WorkshopService {
         workshop.setSpeaker(speaker);
         workshop.setTotalSlots(request.totalSlots());
 
-        if (request.totalSlots() < occupied) {
-            throw new ConflictException("Cannot reduce total slots below active registrations");
+        long reserved = occupied + (hasWaitlist ? waitlist.heldSeats(id) : 0);
+        if (request.totalSlots() < reserved) {
+            throw new ConflictException("Cannot reduce total slots below active reservations");
         }
-        workshop.setRemainingSlots((int) (request.totalSlots() - occupied));
+        workshop.setRemainingSlots((int) (request.totalSlots() - reserved));
 
-        workshop.setPrice(request.price() != null ? request.price() : 0L);
+        workshop.setPrice(price);
         workshop.setStartTime(request.startTime());
         workshop.setEndTime(request.endTime());
         workshop.setRegistrationStartTime(request.registrationStartTime());
@@ -295,6 +305,9 @@ public class WorkshopService {
         // Note: status is NOT updated via this endpoint — managed by lifecycle
 
         Workshop saved = workshopRepository.save(workshop);
+        if (hasWaitlist) {
+            waitlist.rescheduleLocked(saved);
+        }
 
         return toResponse(saved);
     }
@@ -355,6 +368,7 @@ public class WorkshopService {
         // Step 1: Update status workshop → CANCELLED
         workshop.setStatus("CANCELLED");
         workshopRepository.save(workshop);
+        waitlist.close(id);
         log.info("Workshop {}: status set to CANCELLED.", id);
 
         List<NotificationRecipient> recipients = registrationRepository

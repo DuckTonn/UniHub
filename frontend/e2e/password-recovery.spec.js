@@ -14,9 +14,10 @@ test('requests a reset without account details and uses the link fragment once',
     });
     await page.goto('/login');
     await page.getByRole('link', { name: 'Forgot password?' }).click();
-    await page.getByLabel('Email address').fill('recovery@example.test');
-    await page.getByRole('button', { name: 'Send reset link' }).click();
-    await expect(page.getByRole('status')).toContainText('If the address matches an active account');
+    const recovery = page.getByRole('region', { name: 'Forgot your password?' });
+    await recovery.getByLabel('Email address').fill('recovery@example.test');
+    await recovery.getByRole('button', { name: 'Send reset link' }).click();
+    await expect(recovery.getByRole('status')).toContainText('If the address matches an active account');
     expect(requestedEmail).toBe('recovery@example.test');
 
     await page.goto(`/reset-password#token=${token}`);

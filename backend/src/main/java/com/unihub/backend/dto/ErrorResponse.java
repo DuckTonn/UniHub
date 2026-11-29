@@ -1,5 +1,6 @@
 package com.unihub.backend.dto;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Builder;
 import lombok.Getter;
@@ -21,4 +22,7 @@ public class ErrorResponse {
 
     @Schema(description = "Error detail message", example = "Validation failed for request payload")
     private String message;
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private String code;
 }

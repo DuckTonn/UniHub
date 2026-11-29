@@ -3,11 +3,13 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-do
 import workshopService from '../services/workshopService';
 import workshopRegistrationService from '../services/workshopRegistrationService';
 import { useReadCache, useReadQuery } from '../context/readQueries';
+import { useAuth } from '../context/AuthContext';
 import DeferredContent from '../components/common/DeferredContent';
 import PaginationControl from '../components/common/PaginationControl';
 
 import WorkshopFilters from '../components/workshops/WorkshopFilters';
 import WorkshopCard from '../components/workshops/WorkshopCard';
+import WorkshopWaitlistJoin from '../components/workshops/WorkshopWaitlistJoin';
 import { isRegistrationClosed } from '../utils/workshopDisplay';
 import './studentExperience.css';
 import './workshopTickets.css';
@@ -46,6 +48,7 @@ const EMPTY_PAGE = { content: [], totalPages: 0, totalElements: 0 };
 
 const WorkshopListPage = () => {
     const location = useLocation();
+    const { user } = useAuth();
     const navigate = useNavigate();
     const [searchParams, setSearchParams] = useSearchParams();
     const linkedId = searchParams.get('workshop');
@@ -87,6 +90,7 @@ const WorkshopListPage = () => {
     const [showSuccessModal, setShowSuccessModal] = useState(false);
     const [registrationData, setRegistrationData] = useState(null);
     const [registrationError, setRegistrationError] = useState('');
+    const [fullWorkshopId, setFullWorkshopId] = useState(null);
     const [savingId, setSavingId] = useState(null);
     const [saveError, setSaveError] = useState('');
 
@@ -141,15 +145,13 @@ const WorkshopListPage = () => {
             }
             handleCloseWorkshop();
         } catch (error) {
-            const status = error.response?.status;
-            if (status === 409) {
-                setRegistrationError('You have already registered for this workshop!');
-            } else if (status === 429) {
+            if (error.code === 'SEAT_UNAVAILABLE') {
+                setFullWorkshopId(selectedWorkshop.id);
+                setRegistrationError('No seats left for direct registration.');
+            } else if (error.status === 429) {
                 setRegistrationError('Too many requests. Please try again later.');
-            } else if (status === 402) {
-                setRegistrationError('No seats left. Please choose another workshop.');
             } else {
-                setRegistrationError(error.response?.data?.message || error.message || 'Registration failed');
+                setRegistrationError(error.message || 'Registration failed');
             }
         } finally {
             setIsRegistering(false);
@@ -281,6 +283,11 @@ const WorkshopListPage = () => {
                         busy={isRegistering}
                         error={registrationError || saveError}
                         saveAction={saveAction(selectedWorkshop)}
+                        waitlistAction={user?.role === 'STUDENT' && Number(selectedWorkshop.price) === 0
+                            && !['SUCCESS', 'PENDING'].includes(selectedWorkshop.userRegistrationStatus)
+                            && isRegistrationOpen(selectedWorkshop)
+                            && (selectedWorkshop.remainingSlots === 0 || selectedWorkshop.id === fullWorkshopId)
+                            ? <WorkshopWaitlistJoin key={selectedWorkshop.id} workshopId={selectedWorkshop.id} /> : null}
                         onRegister={handleRegister}
                         onClose={handleCloseWorkshop}
                     />

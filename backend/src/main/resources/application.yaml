@@ -79,6 +79,10 @@ app:
     secret: ${PASSWORD_RESET_SECRET:}
   scheduled-maintenance:
     enabled: ${SCHEDULED_MAINTENANCE_ENABLED:true}
+  waitlist:
+    join-enabled: ${WAITLIST_JOIN_ENABLED:true}
+    offer-duration: ${WAITLIST_OFFER_DURATION:15m}
+    poll-delay: ${WAITLIST_POLL_DELAY_MS:5000}
   sandbox-refunds:
     enabled: ${SANDBOX_REFUNDS_ENABLED:false}
     worker-enabled: ${SANDBOX_REFUNDS_WORKER_ENABLED:true}

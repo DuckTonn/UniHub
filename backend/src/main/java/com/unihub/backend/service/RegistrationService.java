@@ -40,6 +40,7 @@ public class RegistrationService {
     private final PaymentRepository paymentRepository;
     private final UserRepository userRepository;
     private final ApplicationEventPublisher eventPublisher;
+    private final WorkshopWaitlistService waitlist;
 
     public static final Duration HOLD_TTL = Duration.ofMinutes(10);
     private static final List<String> OCCUPIED = List.of("PENDING", "SUCCESS");
@@ -82,24 +83,22 @@ public class RegistrationService {
         }
 
         int available = availableSeats(w);
-        if (available == 0) {
+        boolean free = w.getPrice() == 0L;
+        if (available == 0 || (free && (waitlist.hasWaiting(workshopId) || waitlist.hasOffer(workshopId, userId)))) {
             throw new SeatUnavailableException("No slots available");
         }
         w.setRemainingSlots(available - 1);
         workshopRepository.save(w);
 
-        boolean free = w.getPrice() == 0L;
+        if (free) {
+            return confirmFreeRegistration(w, user, null);
+        }
         Registration saved = registrationRepository.save(Registration.builder()
                 .user(user)
                 .workshop(w)
-                .status(free ? "SUCCESS" : "PENDING")
-                .qrCode(free ? generateQrCode() : "PENDING-" + UUID.randomUUID())
+                .status("PENDING")
+                .qrCode("PENDING-" + UUID.randomUUID())
                 .build());
-
-        if (free) {
-            eventPublisher.publishEvent(new WorkshopRegistrationSuccessEvent(saved.getId()));
-            return RegistrationResponse.success(saved.getQrCode());
-        }
 
         String suggestedIdempotencyKey = UUID.randomUUID().toString();
         paymentRepository.save(Payment.builder()
@@ -109,6 +108,57 @@ public class RegistrationService {
                 .status("PENDING")
                 .build());
         return RegistrationResponse.pending(suggestedIdempotencyKey, w.getPrice());
+    }
+
+    @Transactional
+    public RegistrationResponse acceptWaitlistOffer(long workshopId, long userId, long offerId) {
+        Workshop workshop = lockWorkshop(workshopId);
+        var offer = waitlist.offer(workshopId, userId, offerId);
+        if ("ACCEPTED".equals(offer.status()) && !"CANCELLED".equals(workshop.getStatus())) {
+            return registrationRepository.findById(offer.registrationId())
+                    .filter(r -> "SUCCESS".equals(r.getStatus()))
+                    .map(r -> RegistrationResponse.success(r.getQrCode()))
+                    .orElseThrow(() -> new ConflictException("This registration is no longer active"));
+        }
+        waitlist.requireOpen(workshop, LocalDateTime.now());
+        if (!"OFFERED".equals(offer.status())
+                || registrationRepository.existsByUserIdAndWorkshopIdAndStatusIn(userId, workshopId, OCCUPIED)) {
+            throw new ConflictException("This waitlist offer is no longer available");
+        }
+        User user = userRepository.findById(userId).orElseThrow(() -> new UnauthorizedException("User not found"));
+        return confirmFreeRegistration(workshop, user, offerId);
+    }
+
+    private RegistrationResponse confirmFreeRegistration(Workshop workshop, User user, Long offerId) {
+        Registration saved = registrationRepository.save(Registration.builder().user(user).workshop(workshop)
+                .status("SUCCESS").qrCode(generateQrCode()).build());
+        if (offerId != null && !waitlist.accept(workshop, offerId, saved.getId())) {
+            throw new ConflictException("This waitlist offer has expired");
+        }
+        eventPublisher.publishEvent(new WorkshopRegistrationSuccessEvent(saved.getId()));
+        return RegistrationResponse.success(saved.getQrCode());
+    }
+
+    @Transactional
+    public void withdrawFreeRegistration(long registrationId, long userId) {
+        long workshopId = registrationRepository.findWorkshopId(registrationId)
+                .orElseThrow(() -> new ResourceNotFoundException("Registration not found"));
+        Workshop workshop = lockWorkshop(workshopId);
+        Registration registration = registrationRepository.findById(registrationId)
+                .filter(r -> userId == r.getUser().getId())
+                .orElseThrow(() -> new ResourceNotFoundException("Registration not found"));
+        if ("CANCELLED".equals(registration.getStatus()) && Long.valueOf(0).equals(workshop.getPrice())) {
+            return;
+        }
+        LocalDateTime now = LocalDateTime.now();
+        waitlist.requireOpen(workshop, now);
+        if (!"SUCCESS".equals(registration.getStatus()) || !now.isBefore(workshop.getStartTime())
+                || registration.getCheckinRecord() != null) {
+            throw new ConflictException("This registration cannot be cancelled");
+        }
+        registration.setStatus("CANCELLED");
+        registrationRepository.save(registration);
+        waitlist.advanceLocked(workshop, now);
     }
 
     record PaymentAttempt(Long id, String key, long amount, boolean closeIfMissing, PaymentResultResponse settled) {}
@@ -357,7 +407,8 @@ public class RegistrationService {
 
     private int availableSeats(Workshop workshop) {
         long occupied = registrationRepository.countByWorkshopIdAndStatusIn(workshop.getId(), OCCUPIED);
-        return (int) Math.max(0, workshop.getTotalSlots() - occupied);
+        long offers = Long.valueOf(0).equals(workshop.getPrice()) ? waitlist.heldSeats(workshop.getId()) : 0;
+        return (int) Math.max(0, workshop.getTotalSlots() - occupied - offers);
     }
 
     private void syncAvailability(Workshop workshop) {

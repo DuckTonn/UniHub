@@ -61,6 +61,7 @@ public class SecurityConfig {
                         .access((authentication, context) -> new AuthorizationDecision(!production &&
                                 "MOCK".equals(environment.getProperty("app.payment-gateway.provider"))))
                         .requestMatchers(HttpMethod.GET, "/api/v1/workshops").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/workshops/*/waitlist/me").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/v1/workshops/**").permitAll()
                         .requestMatchers(SWAGGER_WHITELIST).permitAll()
                         .anyRequest().authenticated())
