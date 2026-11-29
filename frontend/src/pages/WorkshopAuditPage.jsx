@@ -15,6 +15,11 @@ const labels = {
     SANDBOX_REFUND_REQUESTED: 'Sandbox refund requested',
     SANDBOX_REFUND_OUTCOME: 'Sandbox refund outcome recorded',
     CERTIFICATE_REVOKED: 'Certificate revoked',
+    STAFF_ASSIGNED: 'Staff assigned',
+    STAFF_REVOKED: 'Staff assignment revoked',
+    STAFF_POLICY_CHANGED: 'Staff access policy changed',
+    CHECKIN_HANDOFF_SUBMITTED: 'Offline check-ins sent for review',
+    CHECKIN_HANDOFF_DECIDED: 'Offline check-in handoff reviewed',
 };
 
 export default function WorkshopAuditPage() {

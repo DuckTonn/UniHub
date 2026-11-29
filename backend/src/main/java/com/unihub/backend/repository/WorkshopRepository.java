@@ -136,6 +136,18 @@ public interface WorkshopRepository extends JpaRepository<Workshop, Long> {
             @Param("ignoreTo") boolean ignoreTo, @Param("until") LocalDateTime until,
             @Param("fee") String fee, @Param("seatsAvailable") boolean seatsAvailable, Pageable pageable);
 
+    String STAFF_ACCESS = """
+            AND (w.staffAssignmentRequired = false OR EXISTS (
+                SELECT a.id FROM WorkshopStaffAssignment a
+                WHERE a.workshopId = w.id AND a.staffId = :staffId AND a.revokedAt IS NULL
+            ))
+            """;
+
+    @Query(value = "SELECT w FROM Workshop w JOIN FETCH w.room " + PUBLISHED_FILTERS + STAFF_ACCESS + " ORDER BY w.id ASC",
+            countQuery = "SELECT COUNT(w) FROM Workshop w " + PUBLISHED_FILTERS + STAFF_ACCESS)
+    Page<Workshop> searchStaffWorkshops(long staffId, String keyword, boolean ignoreFrom, LocalDateTime from,
+            boolean ignoreTo, LocalDateTime until, String fee, boolean seatsAvailable, Pageable pageable);
+
     /**
      * Fetch a single workshop with its Room eagerly loaded.
      * Prevents an extra query when accessing room fields in toResponse().

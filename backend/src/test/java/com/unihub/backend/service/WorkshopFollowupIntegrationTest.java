@@ -109,8 +109,9 @@ class WorkshopFollowupIntegrationTest {
         assertThat(followup.student(late, lateStudent).certificateStatus()).isEqualTo("UNISSUED");
 
         String qr = jdbc.queryForObject("SELECT qr_code FROM registrations WHERE id = ?", String.class, late);
+        long staff = user("STAFF", "Late sync staff");
         var sync = checkins.syncCheckins(new CheckinSyncRequest(workshop,
-                List.of(new CheckinSyncRequest.CheckinEntry(qr, LocalDateTime.now().minusDays(3).withHour(9)))));
+                List.of(new CheckinSyncRequest.CheckinEntry(qr, LocalDateTime.now().minusDays(3).withHour(9)))), staff);
         assertThat(sync.getSuccessCount()).isEqualTo(1);
         var next = followup.queueIssuance(workshop, admin);
         followup.issue(next.id());

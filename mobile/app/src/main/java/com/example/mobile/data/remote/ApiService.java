@@ -4,6 +4,7 @@ import com.example.mobile.data.remote.dto.AttendeeResponse;
 import com.example.mobile.data.remote.dto.AuthResponse;
 import com.example.mobile.data.remote.dto.CheckinSyncRequest;
 import com.example.mobile.data.remote.dto.CheckinSyncResponse;
+import com.example.mobile.data.remote.dto.CheckinHandoffReceipt;
 import com.example.mobile.data.remote.dto.LoginRequest;
 import com.example.mobile.data.remote.dto.PageResponse;
 import com.example.mobile.data.remote.dto.RefreshTokenRequest;
@@ -34,4 +35,7 @@ public interface ApiService {
 
     @POST("api/v1/checkins/sync")
     Call<CheckinSyncResponse> syncCheckins(@Body CheckinSyncRequest request);
+
+    @POST("api/v1/staff/checkin-handoffs")
+    Call<CheckinHandoffReceipt> handoffCheckins(@Body CheckinSyncRequest request);
 }
