@@ -75,6 +75,7 @@ class WorkshopStaffPilotIntegrationTest {
         String invalid = "UNMATCHED-PRIVATE-CODE";
         String timestamp = LocalDateTime.now().minusHours(2).withNano(0).toString();
         var oldBatch = body(workshop, ticket, invalid, duplicate, timestamp);
+        assertThat(send("POST", sync, user("STUDENT"), oldBatch).statusCode()).isEqualTo(400);
         assertThat(send("PUT", assignment, admin, null).statusCode()).isEqualTo(204);
         assertThat(send("PUT", assignment, admin, null).statusCode()).isEqualTo(204);
         assertThat(send("PUT", management + "/staff-policy", admin, "{\"required\":true}").statusCode()).isEqualTo(204);
