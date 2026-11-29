@@ -28,6 +28,14 @@ public class AsyncConfig {
 		return scheduler;
 	}
 
+	@Bean(defaultCandidate = false)
+	@ConditionalOnProperty(name = "app.password-reset.enabled", havingValue = "true")
+	public ThreadPoolTaskScheduler passwordResetScheduler() {
+		var scheduler = new ThreadPoolTaskScheduler();
+		scheduler.setThreadNamePrefix("password-reset-mail-");
+		return scheduler;
+	}
+
 	@Bean(name = "notificationTaskExecutor")
 	public ThreadPoolTaskExecutor notificationTaskExecutor() {
 		ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();

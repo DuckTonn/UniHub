@@ -50,6 +50,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/actuator/health/**", "/actuator/prometheus").permitAll()
                         .requestMatchers("/api/test").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/admin/email-deliveries").hasRole("ADMIN")
                         .requestMatchers("/api/v1/auth/**").permitAll()
                         .requestMatchers("/api/v1/telegram/webhook").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/admin/payments/*/refunds").hasRole("ADMIN")

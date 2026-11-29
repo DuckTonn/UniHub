@@ -58,6 +58,7 @@ const LoginPage = () => {
                     autoComplete="current-password"
                     required
                 />
+                <Link className="auth-recovery-link" to="/forgot-password">Forgot password?</Link>
                 <button type="submit" className="auth-submit" disabled={isSubmitting}>
                     {isSubmitting && <span className="auth-submit-spinner" aria-hidden="true" />}
                     {isSubmitting ? 'Signing in…' : 'Sign in'}

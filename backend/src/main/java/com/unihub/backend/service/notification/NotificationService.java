@@ -44,6 +44,7 @@ public class NotificationService {
     private final UserRepository userRepository;
     private final NotificationTemplateService templateService;
     private final NotificationDispatcher dispatcher;
+    private final NotificationPreferences preferences;
     @Qualifier("notificationTaskExecutor")
     private final TaskExecutor notificationTaskExecutor;
 
@@ -152,6 +153,7 @@ public class NotificationService {
             return;
         }
 
+        var choices = preferences.forUsers(event.recipients().stream().map(NotificationRecipient::userId).distinct().toList());
         for (NotificationRecipient recipient : event.recipients()) {
             NotificationContent content = templateService.buildWorkshopReminder(
                     recipient,
@@ -160,7 +162,12 @@ public class NotificationService {
                     event.roomName(),
                     event.layoutMapUrl()
             );
-            dispatchToRecipient(recipient, content, true);
+            var reminder = choices.getOrDefault(recipient.userId(), NotificationPreferences.DEFAULT_REMINDER);
+            List<String> channels = new ArrayList<>();
+            if (reminder.email()) channels.add("EMAIL");
+            channels.add("IN_APP");
+            if (reminder.telegram() && isTelegramEligible(recipient.chatId())) channels.add("TELEGRAM");
+            dispatcher.dispatch(recipient, content, channels);
         }
     }
 

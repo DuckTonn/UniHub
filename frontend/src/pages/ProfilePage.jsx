@@ -2,15 +2,23 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import telegramService from '../services/telegramService';
+import axiosClient from '../api/axiosClient';
+import { useReadQuery } from '../context/readQueries';
 import './studentExperience.css';
 import './studentAccount.css';
 
 const roles = { STUDENT: 'Student', ADMIN: 'Administrator', STAFF: 'Staff' };
+const readPreferences = () => axiosClient.get('/me/notification-preferences');
 
 export default function ProfilePage() {
     const { user, refreshProfile } = useAuth();
     const [feedback, setFeedback] = useState(null);
     const [refreshing, setRefreshing] = useState(false);
+    const { data: stored, error: preferencesError, retry } = useReadQuery('notificationPreferences', [], readPreferences);
+    const [draft, setDraft] = useState(null);
+    const [saving, setSaving] = useState(false);
+    const [saveMessage, setSaveMessage] = useState(null);
+    const reminder = draft ?? stored;
     const initials = user?.fullName?.trim().split(/\s+/).filter(Boolean).slice(0, 2)
         .map((word) => Array.from(word)[0]).join('').toUpperCase() || 'U';
     const linked = Boolean(user?.chatId);
@@ -34,6 +42,21 @@ export default function ProfilePage() {
             setFeedback({ error: true, text: error.message || 'We couldn’t refresh your profile.' });
         } finally {
             setRefreshing(false);
+        }
+    };
+
+    const savePreferences = async (event) => {
+        event.preventDefault();
+        setSaving(true);
+        setSaveMessage(null);
+        try {
+            await axiosClient.put('/me/notification-preferences', reminder);
+            setSaveMessage({ text: 'Reminder preferences saved.' });
+            retry();
+        } catch (error) {
+            setSaveMessage({ text: error.message, error: true });
+        } finally {
+            setSaving(false);
         }
     };
 
@@ -64,6 +87,29 @@ export default function ProfilePage() {
                             </dd>
                         </div>
                     </dl>
+                </section>
+                <section className="account-panel" aria-labelledby="reminder-title">
+                    <h2 id="reminder-title">Workshop reminders</h2>
+                    {preferencesError && <p role="alert">Couldn’t load preferences. <button type="button" onClick={retry}>Try again</button></p>}
+                    {!reminder && !preferencesError && <p role="status">Loading reminder preferences…</p>}
+                    {reminder && (
+                        <form className="grid gap-3" onSubmit={savePreferences}>
+                            <label className="flex items-center gap-2">
+                                <input type="checkbox" checked={reminder.email} disabled={saving}
+                                    onChange={(event) => setDraft({ ...reminder, email: event.target.checked })} />
+                                Email reminders
+                            </label>
+                            <label className="flex items-center gap-2">
+                                <input type="checkbox" checked={reminder.telegram} disabled={saving}
+                                    onChange={(event) => setDraft({ ...reminder, telegram: event.target.checked })} />
+                                Telegram reminders
+                            </label>
+                            <button type="submit" className="student-button justify-self-start" disabled={saving || !draft}>
+                                {saving ? 'Saving…' : 'Save preferences'}
+                            </button>
+                            {saveMessage && <p role={saveMessage.error ? 'alert' : 'status'}>{saveMessage.text}</p>}
+                        </form>
+                    )}
                 </section>
 
                 <section className="account-panel" aria-labelledby="telegram-title">

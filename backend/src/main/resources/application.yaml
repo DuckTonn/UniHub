@@ -64,10 +64,19 @@ spring:
       mail:
         smtp:
           auth: true
+          connectiontimeout: 5000
+          timeout: 8000
+          writetimeout: 8000
           starttls:
             enable: true
+            required: ${MAIL_STARTTLS_REQUIRED:true}
+          ssl:
+            checkserveridentity: true
 
 app:
+  password-reset:
+    enabled: ${PASSWORD_RESET_ENABLED:false}
+    secret: ${PASSWORD_RESET_SECRET:}
   scheduled-maintenance:
     enabled: ${SCHEDULED_MAINTENANCE_ENABLED:true}
   sandbox-refunds:
