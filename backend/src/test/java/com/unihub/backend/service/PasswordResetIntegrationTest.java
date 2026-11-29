@@ -28,7 +28,8 @@ import static org.mockito.Mockito.*;
 @SpringBootTest(properties = {
         "app.password-reset.enabled=true", "app.password-reset.secret=recovery-fixture-only-secret-key-123456789",
         "app.password-reset.initial-delay=PT1H", "spring.mail.username=qa@example.test",
-        "notification.email.enabled=true", "management.health.mail.enabled=false"
+        "notification.email.enabled=true", "management.health.mail.enabled=false",
+        "app.scheduled-maintenance.enabled=false"
 })
 class PasswordResetIntegrationTest {
     @Autowired private PasswordResetService reset;
