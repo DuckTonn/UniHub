@@ -29,6 +29,7 @@ import com.example.mobile.data.remote.dto.PageResponse;
 import com.example.mobile.data.remote.dto.WorkshopResponse;
 import com.example.mobile.data.repository.CheckinRepository;
 import com.example.mobile.util.TokenManager;
+import com.example.mobile.sync.CheckinSyncWorker;
 
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
@@ -141,8 +142,17 @@ public class WorkshopListActivity extends AppCompatActivity {
             workLiveData.removeObservers(this);
 
             boolean isSuccess = workInfo.getState() == WorkInfo.State.SUCCEEDED;
-            String message = isSuccess ? "Sync completed" : "Sync failed";
-            Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
+            long pending = workInfo.getOutputData().getLong(CheckinSyncWorker.PENDING_HANDOFF, 0);
+            long rejected = workInfo.getOutputData().getLong(CheckinSyncWorker.REJECTED_HANDOFF, 0);
+            String message;
+            if (pending > 0) {
+                message = "Handoff #" + pending + " sent for ADMIN review. Sync again after approval.";
+            } else if (rejected > 0) {
+                message = "ADMIN rejected handoff #" + rejected + ". Scans remain on this device.";
+            } else {
+                message = isSuccess ? "Sync completed" : "Some scans were not synced and remain on this device.";
+            }
+            Toast.makeText(this, message, pending > 0 || rejected > 0 ? Toast.LENGTH_LONG : Toast.LENGTH_SHORT).show();
 
             resetSyncUI();
         });

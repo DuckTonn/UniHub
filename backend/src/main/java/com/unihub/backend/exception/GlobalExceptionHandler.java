@@ -52,7 +52,8 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(ForbiddenOperationException.class)
     public ResponseEntity<ErrorResponse> handleForbiddenOperationException(ForbiddenOperationException ex) {
-        return buildErrorResponse(HttpStatus.FORBIDDEN, ex.getMessage());
+        return buildErrorResponse(HttpStatus.FORBIDDEN, ex.getMessage(),
+                ex instanceof WorkshopStaffAccessException staff ? staff.code() : null);
     }
 
     @ExceptionHandler(UnauthorizedException.class)

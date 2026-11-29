@@ -142,12 +142,13 @@ class PaymentAttendanceIntegrationTest {
         String qr = payments.pay(workshopId, student, key).getQrCode();
         var timestamp = LocalDateTime.now().withNano(0);
 
-        var first = checkins.syncCheckins(batch(qr, timestamp));
+        long staff = jdbc.queryForObject("SELECT id FROM users WHERE email = 'staff@unihub.edu.vn'", Long.class);
+        var first = checkins.syncCheckins(batch(qr, timestamp), staff);
         assertThat(first.getSuccessCount()).isEqualTo(1);
         assertThat(first.getDuplicateCount()).isZero();
         assertThat(first.getFailures()).extracting("qrCode").containsExactly("unknown-ticket");
 
-        var replay = checkins.syncCheckins(batch(qr, timestamp.minusMinutes(5)));
+        var replay = checkins.syncCheckins(batch(qr, timestamp.minusMinutes(5)), staff);
         assertThat(replay.getSuccessCount()).isZero();
         assertThat(replay.getDuplicateCount()).isEqualTo(1);
         assertThat(replay.getFailedCount()).isEqualTo(1);

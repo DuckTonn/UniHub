@@ -6,7 +6,22 @@
 - Nhật ký chỉ giữ ID đối tượng cùng trường cần cho đối soát, chẳng hạn giờ trước/sau, số dòng xuất và trạng thái. Nội dung tìm kiếm, tên sinh viên trong báo cáo, QR, khóa idempotency, mã giao dịch của nhà cung cấp và lý do thu hồi dạng tự do không được ghi vào nhật ký.
 - Trong **View Attendances**, áp dụng bộ lọc rồi chọn **Download filtered CSV**. Tệp chứa toàn bộ kết quả lọc, tối đa 5.000 dòng, với mã sinh viên, tên, trạng thái và giờ check-in theo giờ backend. CSV dùng UTF-8 có BOM và giữ dấu tiếng Việt, dấu ngoặc kép và xuống dòng. Các giá trị có nguy cơ bị bảng tính đọc thành công thức mang tiền tố hiển thị `[text] ` để khi mở lại vẫn bắt đầu bằng văn bản.
 - `GET /api/v1/admin/workshops/{id}/audit-log` dùng con trỏ `before`. Gửi giá trị `nextBefore` để lấy trang cũ hơn. Tuyến CSV nhận đúng hai bộ lọc của màn hình là `q` và `checkedIn`. Nếu vượt 5.000 dòng, thu hẹp bộ lọc trước khi xuất.
-- Khi thử staging, lọc danh sách dài hơn một trang, tải CSV và so tổng dòng với UI. Kiểm tra cột tiếng Việt trong ứng dụng bảng tính và đối chiếu Request ID trên mục xuất báo cáo. Giữ bảng V23 và lịch sử Flyway khi quay lui ứng dụng. Chức năng phân công và chính sách đồng bộ offline nằm ở đợt pilot tiếp theo.
+- Khi thử staging, lọc danh sách dài hơn một trang, tải CSV và so tổng dòng với UI. Kiểm tra cột tiếng Việt trong ứng dụng bảng tính và đối chiếu Request ID trên mục xuất báo cáo. Giữ bảng V23 và lịch sử Flyway khi quay lui ứng dụng.
+
+## Đợt 2 · Phân công STAFF và bàn giao check-in offline
+
+- V24 thêm chính sách theo workshop. Mặc định tắt để workshop hiện tại tiếp tục cho STAFF đang hoạt động điểm danh theo vai trò. Trong **Staffing and handoffs**, ADMIN tìm tên STAFF, phân công ít nhất một người rồi bật **Require staff assignments**. Quyền tải roster và ghi điểm danh được kiểm tra lại trong PostgreSQL. Thu hồi quyền và ghi check-in dùng cùng khóa workshop.
+- Web dùng `GET /api/v1/staff/workshops` với bộ lọc `q`, `from`, `to`. Android tiếp tục dùng `GET /api/v1/workshops` với JWT STAFF và nhận cùng cấu trúc dữ liệu đã lọc theo quyền. Danh sách dành cho sinh viên và khách giữ chính sách công khai hiện có.
+- Sau khi thu hồi phân công, API sync cũ trả 403 với mã `WORKSHOP_STAFF_REVOKED`. Android bản mới gửi batch qua `POST /api/v1/staff/checkin-handoffs` khi nhận đúng mã này. STAFF phải còn tài khoản đang hoạt động và có lịch sử bị thu hồi ở workshop. Bản Android cũ giữ bản ghi chưa đồng bộ và cần cập nhật để gửi bàn giao.
+- Backend giữ ID đăng ký, thời điểm quét và dấu vân tay của batch. Mỗi batch nhận tối đa 1.000 lượt quét khác nhau. Gửi lại cùng batch với thứ tự phần tử khác trả cùng ID. Thiết bị hiển thị mã bàn giao và giữ bản ghi cục bộ khi đang chờ hoặc bị từ chối.
+- ADMIN mở mục **Offline check-in handoffs** để đối chiếu người gửi và số lượt khớp vé, rồi duyệt hoặc từ chối có lý do. Khi duyệt, backend kiểm tra lại workshop và trạng thái vé, ghi bản ghi hợp lệ và bỏ qua bản ghi trùng. Sau khi ADMIN duyệt, STAFF chọn Sync lần nữa để Android chỉ xác nhận các lượt máy chủ đã nhận hoặc xác định trùng. Thời điểm quét do thiết bị báo được dùng cho báo cáo, và quyền ghi đến từ quyết định của ADMIN.
+- Có nhật ký cho bật/tắt chính sách, phân công, thu hồi, gửi batch và quyết định duyệt. Các mục nhật ký lưu ID, số lượng và trạng thái. QR và lý do tự do không xuất hiện trong nhật ký hoạt động.
+
+### Pilot staging và quay lui
+
+1. Áp dụng V24 trên staging, phân công STAFF A cho workshop thử, bật cờ và thử bằng STAFF B chưa được phân công. Đối chiếu danh sách web, danh sách Android cũ và lỗi tải roster.
+2. Trên Android mới, dùng A tải roster rồi quét offline. ADMIN thu hồi A trước khi thiết bị kết nối lại. Bấm Sync và đối chiếu mã batch trên màn ADMIN. Thử gửi lại trước duyệt, duyệt, sau đó Sync lại. Kiểm tra bản ghi trùng, vé sai và bản ghi cục bộ.
+3. Khi quay lui, chốt các batch đang chờ rồi dùng **Restore role-based access** cho workshop cần quay về chính sách cũ. Giữ V24 và lịch sử Flyway. Nếu còn workshop giới hạn theo phân công thì duy trì phiên bản backend biết chính sách V24 để tiếp tục thực thi quyền.
 
 ## Phạm vi
 

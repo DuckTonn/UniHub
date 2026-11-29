@@ -5,6 +5,59 @@ const workshop = { id: 31, title: 'Campus Lab', status: 'DRAFT', price: 90000, r
 const requestId = '0123456789abcdef0123456789abcdef';
 const envelope = (content) => ({ content, page: 0, totalElements: content.length, totalPages: content.length ? 1 : 0 });
 
+test('admin assigns STAFF, enables pilot access, and approves an offline handoff', async ({ page }) => {
+    let assigned = false;
+    let required = false;
+    let reviewed = false;
+    await page.addInitScript(() => {
+        localStorage.setItem('access_token', 'fixture-admin');
+        localStorage.setItem('role', 'ADMIN');
+        localStorage.setItem('user_id', '9');
+    });
+    await page.route('**/api/v1/**', (route) => {
+        const { pathname } = new URL(route.request().url());
+        if (pathname.endsWith('/auth/me')) return route.fulfill({ json: { userId: 9, role: 'ADMIN' } });
+        if (pathname.endsWith('/notifications/unread-count')) return route.fulfill({ json: { unreadCount: 0 } });
+        if (pathname.endsWith('/admin/workshops')) return route.fulfill({ json: envelope([workshop]) });
+        if (pathname.endsWith('/staff/candidates')) return route.fulfill({ json: [{ id: 10, name: 'QA Scanner' }] });
+        if (pathname.endsWith('/staff')) return route.fulfill({ json: { required, assignments: assigned
+            ? [{ staffId: 10, staffName: 'QA Scanner', accountActive: true }] : [] } });
+        if (pathname.endsWith('/staff/10')) {
+            assigned = true;
+            return route.fulfill({ status: 204 });
+        }
+        if (pathname.endsWith('/staff-policy')) {
+            required = route.request().postDataJSON().required;
+            return route.fulfill({ status: 204 });
+        }
+        if (pathname.endsWith('/checkin-handoffs')) return route.fulfill({ json: { content: [
+            { id: 7, staffName: 'QA Scanner', status: reviewed ? 'APPROVED' : 'PENDING',
+                submittedAt: '2026-06-15T08:00:00+07:00', matchedScans: 2, totalScans: 3 },
+        ] } });
+        if (pathname.endsWith('/checkin-handoffs/7/decision')) {
+            expect(route.request().postDataJSON()).toEqual({ decision: 'APPROVE', reason: 'Checked offline roster' });
+            reviewed = true;
+            return route.fulfill({ status: 204 });
+        }
+        return route.fulfill({ status: 404 });
+    });
+    await page.goto('/admin');
+    await page.getByRole('button', { name: 'Actions for Campus Lab' }).click();
+    await page.getByRole('button', { name: 'Staffing and handoffs' }).click();
+    const staff = page.getByRole('region', { name: 'Staff assignments' });
+    await staff.getByLabel('Find STAFF by name').fill('QA Scanner');
+    await staff.getByRole('button', { name: 'Search staff' }).click();
+    await staff.getByRole('button', { name: 'Assign staff' }).click();
+    await expect(staff.getByRole('button', { name: 'Revoke assignment' })).toBeVisible();
+    await staff.getByRole('button', { name: 'Require staff assignments' }).click();
+    await expect(staff.getByText('Only assigned STAFF', { exact: false })).toBeVisible();
+    const handoffs = page.getByRole('region', { name: 'Offline check-in handoffs' });
+    await handoffs.getByRole('button', { name: 'Approve handoff' }).click();
+    await handoffs.getByLabel('Reason to approve').fill('Checked offline roster');
+    await handoffs.getByRole('button', { name: 'Confirm approve' }).click();
+    await expect(handoffs.getByText('Handoff #7 · approved')).toBeVisible();
+});
+
 test('admin reviews drafts, filters attendance and opens the payment queue for the workshop', async ({ page }) => {
     let status;
     let attendanceFilter;

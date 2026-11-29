@@ -49,6 +49,7 @@ public class WorkshopService {
     private final ApplicationEventPublisher eventPublisher;
     private final WorkshopWaitlistService waitlist;
     private final WorkshopAuditService audit;
+    private final WorkshopStaffService staff;
 
     // ────────────── Admin ──────────────
 
@@ -132,6 +133,16 @@ public class WorkshopService {
                         filters.to() == null, filters.to() == null ? null : filters.to().plusDays(1).atStartOfDay(),
                         filters.fee() == null ? "" : filters.fee().name(), filters.seatsAvailable(), paging);
         return workshopPage(workshopPage, userId);
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<WorkshopResponse> getStaffWorkshops(long staffId, int page, int size, WorkshopFilters filters) {
+        staff.requireCurrentStaff(staffId);
+        Page<Workshop> pageOfWorkshops = workshopRepository.searchStaffWorkshops(staffId, filters.q(),
+                filters.from() == null, filters.from() == null ? null : filters.from().atStartOfDay(),
+                filters.to() == null, filters.to() == null ? null : filters.to().plusDays(1).atStartOfDay(),
+                filters.fee() == null ? "" : filters.fee().name(), filters.seatsAvailable(), PageRequest.of(page, size));
+        return workshopPage(pageOfWorkshops, null);
     }
 
     private PageResponse<WorkshopResponse> workshopPage(Page<Workshop> workshopPage, Long userId) {

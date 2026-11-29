@@ -57,4 +57,7 @@ public class Workshop {
 
     @Column(name = "registration_end_time", nullable = false)
     private LocalDateTime registrationEndTime;
+
+    @Column(name = "staff_assignment_required", nullable = false)
+    private boolean staffAssignmentRequired;
 }

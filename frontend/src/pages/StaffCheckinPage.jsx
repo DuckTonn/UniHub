@@ -1,6 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
 import axiosClient from '../api/axiosClient';
-import workshopService from '../services/workshopService';
 import { useReadQuery } from '../context/readQueries';
 import OperationError from '../components/common/OperationError';
 import PaginationControl from '../components/common/PaginationControl';
@@ -26,7 +25,9 @@ export default function StaffCheckinPage() {
     const [busy, setBusy] = useState(false);
     const submitting = useRef(false);
     const input = useRef(null);
-    const read = useCallback(() => workshopService.getAll(query.page, PAGE_SIZE, { q: query.keyword }), [query]);
+    const read = useCallback(() => axiosClient.get('/staff/workshops', {
+        params: { page: query.page, size: PAGE_SIZE, q: query.keyword || undefined },
+    }), [query]);
     const catalog = useReadQuery('checkinWorkshops', [query.page, query.keyword], read);
 
     const submit = async (event) => {
@@ -44,6 +45,11 @@ export default function StaffCheckinPage() {
             setCode('');
         } catch (failure) {
             setError(failure);
+            if (failure.code === 'WORKSHOP_STAFF_REVOKED' || failure.code === 'WORKSHOP_STAFF_UNASSIGNED') {
+                setWorkshop(null);
+                setCode('');
+                catalog.retry();
+            }
         } finally {
             submitting.current = false;
             setBusy(false);
@@ -97,7 +103,8 @@ export default function StaffCheckinPage() {
                 <button type="submit" disabled={!workshop || busy} className="rounded-lg bg-indigo-700 px-4 py-2 text-white disabled:opacity-50">
                     {busy ? 'Submitting…' : 'Check in'}
                 </button>
-                <OperationError error={error} message="Couldn’t submit the check-in. Try again." />
+                <OperationError error={error}
+                    message={error?.code?.startsWith('WORKSHOP_STAFF_') ? error.message : 'Couldn’t submit the check-in. Try again.'} />
                 {result && <p role="status">{result}</p>}
             </form>
         </section>

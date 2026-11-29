@@ -16,6 +16,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -38,7 +39,8 @@ public class CheckinController {
                         @ApiResponse(responseCode = "401", description = "Unauthorized", content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
                         @ApiResponse(responseCode = "403", description = "Forbidden (Requires STAFF role)", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
         })
-        public ResponseEntity<CheckinSyncResponse> syncCheckins(@Valid @RequestBody CheckinSyncRequest request) {
-                return ResponseEntity.ok(checkinService.syncCheckins(request));
+        public ResponseEntity<CheckinSyncResponse> syncCheckins(@Valid @RequestBody CheckinSyncRequest request,
+                @AuthenticationPrincipal Long staffId) {
+                return ResponseEntity.ok(checkinService.syncCheckins(request, staffId));
         }
 }

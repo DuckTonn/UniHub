@@ -57,7 +57,11 @@ public class WorkshopController {
             @RequestParam(defaultValue = "false") boolean seatsAvailable,
             Authentication authentication) {
         var filters = new WorkshopFilters(q, from, to, fee, seatsAvailable);
-        return ResponseEntity.ok(workshopService.getPublishedWorkshops(resolveUserId(authentication), page, size, filters));
+        Long userId = resolveUserId(authentication);
+        if (userId != null && authentication.getAuthorities().stream().anyMatch(role -> "ROLE_STAFF".equals(role.getAuthority()))) {
+            return ResponseEntity.ok(workshopService.getStaffWorkshops(userId, page, size, filters));
+        }
+        return ResponseEntity.ok(workshopService.getPublishedWorkshops(userId, page, size, filters));
     }
 
     @GetMapping("/{id}")
@@ -85,8 +89,9 @@ public class WorkshopController {
             @ApiResponse(responseCode = "404", description = "Workshop not found",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
-    public ResponseEntity<List<com.unihub.backend.dto.AttendeeResponse>> getWorkshopAttendees(@PathVariable Long id) {
-        return ResponseEntity.ok(checkinService.getWorkshopAttendees(id));
+    public ResponseEntity<List<com.unihub.backend.dto.AttendeeResponse>> getWorkshopAttendees(@PathVariable Long id,
+            @org.springframework.security.core.annotation.AuthenticationPrincipal Long staffId) {
+        return ResponseEntity.ok(checkinService.getWorkshopAttendees(id, staffId));
     }
 
     @GetMapping("/my-workshops")
