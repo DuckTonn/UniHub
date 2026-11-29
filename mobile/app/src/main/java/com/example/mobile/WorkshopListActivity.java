@@ -17,6 +17,9 @@ import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.lifecycle.LiveData;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
@@ -75,6 +78,7 @@ public class WorkshopListActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_workshop_list);
+        applySystemInsets();
 
         apiService = RetrofitClient.getApiService(this);
         repository = new CheckinRepository(this);
@@ -109,6 +113,24 @@ public class WorkshopListActivity extends AppCompatActivity {
         btnSyncAll.setOnClickListener(v -> triggerManualSync());
 
         loadWorkshops();
+    }
+
+    private void applySystemInsets() {
+        View content = findViewById(R.id.workshopListContent);
+        View toolbar = findViewById(R.id.workshopListToolbar);
+        int toolbarHeight = toolbar.getMinimumHeight();
+
+        ViewCompat.setOnApplyWindowInsetsListener(content, (view, insets) -> {
+            Insets safeArea = insets.getInsets(WindowInsetsCompat.Type.systemBars()
+                    | WindowInsetsCompat.Type.displayCutout());
+            view.setPadding(safeArea.left, 0, safeArea.right, safeArea.bottom);
+            // Keep the purple toolbar behind the status bar while moving its controls below it.
+            toolbar.setMinimumHeight(toolbarHeight + safeArea.top);
+            toolbar.setPadding(toolbar.getPaddingLeft(), safeArea.top, toolbar.getPaddingRight(),
+                    toolbar.getPaddingBottom());
+            return WindowInsetsCompat.CONSUMED;
+        });
+        ViewCompat.requestApplyInsets(content);
     }
 
     private void triggerManualSync() {
