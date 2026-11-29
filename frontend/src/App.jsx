@@ -22,6 +22,9 @@ const Dashboard = lazy(() => import('./pages/Dashboard'));
 const StatisticsPage = lazy(() => import('./pages/StatisticsPage'));
 const RoomsPage = lazy(() => import('./pages/RoomsPage'));
 const AdminPaymentsPage = lazy(() => import('./pages/AdminPaymentsPage'));
+const AdminEmailPage = lazy(() => import('./pages/AdminEmailPage'));
+const ForgotPasswordPage = lazy(() => import('./pages/PasswordRecoveryPage').then((module) => ({ default: module.ForgotPasswordPage })));
+const ResetPasswordPage = lazy(() => import('./pages/PasswordRecoveryPage').then((module) => ({ default: module.ResetPasswordPage })));
 const StaffCheckinPage = lazy(() => import('./pages/StaffCheckinPage'));
 
 // Auto-redirect ADMIN to /admin when visiting /
@@ -72,6 +75,10 @@ const App = () => {
             />
             <BrowserRouter>
                 <Routes>
+                    <Route element={<AuthLayout />}>
+                        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+                        <Route path="/reset-password" element={<ResetPasswordPage />} />
+                    </Route>
                     <Route element={<GuestRoute />}>
                         <Route element={<AuthLayout />}>
                             <Route path="/login" element={<LoginPage />} />
@@ -102,6 +109,7 @@ const App = () => {
                                 <Route path="/admin/statistics" element={<StatisticsPage />} />
                                 <Route path="/admin/rooms" element={<RoomsPage />} />
                                 <Route path="/admin/payments" element={<AdminPaymentsPage />} />
+                                <Route path="/admin/email" element={<AdminEmailPage />} />
                             </Route>
 
                             <Route element={<ProtectedRoute allowedRoles={['STAFF']} />}>

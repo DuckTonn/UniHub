@@ -11,6 +11,7 @@ import lombok.*;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
+@org.hibernate.annotations.DynamicUpdate
 public class User {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -41,4 +42,8 @@ public class User {
     @Column(nullable = false, length = 20)
     @Builder.Default
     private String status = "INACTIVE";  // ACTIVE, INACTIVE
+
+    @JsonIgnore
+    @Column(name = "refresh_version", nullable = false)
+    private long refreshVersion;
 }

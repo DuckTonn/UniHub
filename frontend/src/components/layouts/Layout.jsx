@@ -59,7 +59,7 @@ const Layout = () => {
 
     const navLinks = isAuthenticated ? (
         user?.role === 'ADMIN'
-            ? [{ path: '/admin', label: 'Dashboard' }, { path: '/admin/payments', label: 'Payments' }]
+            ? [{ path: '/admin', label: 'Dashboard' }, { path: '/admin/payments', label: 'Payments' }, { path: '/admin/email', label: 'Email' }]
             : user?.role === 'STAFF'
                 ? [{ path: '/check-in', label: 'Check-in' }]
             : [

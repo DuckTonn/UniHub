@@ -117,8 +117,10 @@ public class AuthService {
             User user = userRepository.findById(userId)
                     .orElseThrow(() -> new UnauthorizedException("User not found"));
 
-            if (!"ACTIVE".equalsIgnoreCase(user.getStatus())) {
-                throw new UnauthorizedException("Account is not active");
+            Long refreshVersion = claims.get("rv", Long.class);
+            if (!"ACTIVE".equalsIgnoreCase(user.getStatus())
+                    || user.getRefreshVersion() != (refreshVersion == null ? 0 : refreshVersion)) {
+                throw new UnauthorizedException("Refresh session is no longer valid");
             }
 
             return buildAuthResponse(user);
@@ -162,7 +164,9 @@ public class AuthService {
 
     private AuthResponse buildAuthResponse(User user) {
         String accessToken = jwtUtil.generateAccessToken(user.getId(), user.getRole());
-        String refreshToken = jwtUtil.generateRefreshToken(user.getId(), user.getRole());
+        String refreshToken = user.getRefreshVersion() == 0
+                ? jwtUtil.generateRefreshToken(user.getId(), user.getRole())
+                : jwtUtil.generateRefreshToken(user.getId(), user.getRole(), user.getRefreshVersion());
 
         return AuthResponse.builder()
                 .accessToken(accessToken)

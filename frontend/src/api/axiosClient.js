@@ -11,7 +11,7 @@ const axiosClient = axios.create({
 // Request Interceptor: Inject Access Token
 axiosClient.interceptors.request.use(
     (config) => {
-        const token = localStorage.getItem('access_token');
+        const token = config.skipAuth ? null : localStorage.getItem('access_token');
         if (token) {
             config.headers['Authorization'] = `Bearer ${token}`;
         }
@@ -30,7 +30,7 @@ axiosClient.interceptors.response.use(
         const isLoginRequest = originalRequest?.url === '/auth/login/browser';
 
         // Prevent infinite loops by checking if we already tried to refresh
-        if (error.response?.status === 401 && originalRequest && !isLoginRequest && !originalRequest._retry) {
+        if (error.response?.status === 401 && originalRequest && !originalRequest.skipAuth && !isLoginRequest && !originalRequest._retry) {
             originalRequest._retry = true;
             
             try {

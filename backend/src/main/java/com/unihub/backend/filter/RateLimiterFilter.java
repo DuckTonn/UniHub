@@ -81,7 +81,8 @@ public class RateLimiterFilter extends OncePerRequestFilter {
         int windowSeconds = rule[1];
 
         String identifier = resolveIdentifier(request);
-        String rateKey = RATELIMIT_PREFIX + identifier;
+        boolean recovery = path.startsWith("/api/v1/auth/password-reset/");
+        String rateKey = RATELIMIT_PREFIX + (recovery ? "password-reset:" : "") + identifier;
         long nowMs = System.currentTimeMillis();
         long windowStartMs = nowMs - (windowSeconds * 1000L);
 
@@ -128,6 +129,9 @@ public class RateLimiterFilter extends OncePerRequestFilter {
     }
 
     private int[] resolveRule(String path) {
+        if (path.startsWith("/api/v1/auth/password-reset/")) {
+            return new int[]{8, 60};
+        }
         for (Map.Entry<String, int[]> entry : ENDPOINT_RULES.entrySet()) {
             if (path.startsWith(entry.getKey())) {
                 return entry.getValue();

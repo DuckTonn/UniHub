@@ -334,3 +334,11 @@
         padding-top: 52px;
     }
 }
+.auth-recovery-link {
+    justify-self: end;
+    color: var(--ui-accent-strong, #4f36bd);
+    font-size: 0.875rem;
+    font-weight: 650;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+}

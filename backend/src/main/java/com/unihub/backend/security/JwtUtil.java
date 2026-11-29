@@ -38,12 +38,17 @@ public class JwtUtil {
     }
 
     public String generateRefreshToken(Long userId, String role) {
+        return generateRefreshToken(userId, role, 0);
+    }
+
+    public String generateRefreshToken(Long userId, String role, long refreshVersion) {
         Date now = new Date();
         Date expiry = new Date(now.getTime() + REFRESH_TOKEN_TTL);
 
         return Jwts.builder()
                 .subject(String.valueOf(userId))
                 .claim("role", role)
+                .claim("rv", refreshVersion)
                 .issuedAt(now)
                 .expiration(expiry)
                 .signWith(refreshTokenKey)
