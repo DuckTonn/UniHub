@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/workshopListContent"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
@@ -7,8 +8,10 @@
 
     <!-- Toolbar -->
     <LinearLayout
+        android:id="@+id/workshopListToolbar"
         android:layout_width="match_parent"
-        android:layout_height="60dp"
+        android:layout_height="wrap_content"
+        android:minHeight="60dp"
         android:orientation="horizontal"
         android:paddingHorizontal="16dp"
         android:background="@color/indigo_600"
@@ -37,7 +40,7 @@
         <Button
             android:id="@+id/btnSyncAll"
             android:layout_width="wrap_content"
-            android:layout_height="36dp"
+            android:layout_height="48dp"
             android:text="@string/btn_sync"
             android:textSize="13sp"
             android:textColor="@color/white"
@@ -61,7 +64,7 @@
         <Button
             android:id="@+id/btnLogout"
             android:layout_width="wrap_content"
-            android:layout_height="36dp"
+            android:layout_height="48dp"
             android:text="@string/btn_logout"
             android:textSize="13sp"
             android:textColor="#C7D2FE"

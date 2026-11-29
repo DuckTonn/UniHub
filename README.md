@@ -1,294 +1,130 @@
-# 🏢 UniHub-Workshop 
+# UniHub Workshop
 
-![Nginx](https://img.shields.io/badge/Nginx-009639?style=for-the-badge&logo=nginx&logoColor=white)
+UniHub quản lý workshop đại học từ mở đăng ký, giữ chỗ và cấp vé QR đến điểm danh, đối soát thanh toán và cấp chứng nhận. Sinh viên và ADMIN dùng web React. STAFF có thể điểm danh trên web hoặc dùng ứng dụng Android để quét khi mất mạng.
 
-![Spring Boot](https://img.shields.io/badge/Spring%20Boot-6DB33F?style=for-the-badge&logo=spring-boot&logoColor=white)
-![Java](https://img.shields.io/badge/Java-ED8B00?style=for-the-badge&logo=openjdk&logoColor=white)
+## Tính năng hiện có
 
-![React](https://img.shields.io/badge/React-20232A?style=for-the-badge&logo=react&logoColor=61DAFB)
-![Vite](https://img.shields.io/badge/Vite-646CFF?style=for-the-badge&logo=vite&logoColor=white)
-![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-38B2AC?style=for-the-badge&logo=tailwind-css&logoColor=white)
+- **Sinh viên.** Tạo tài khoản, đăng nhập, tìm workshop theo tên hoặc diễn giả và lọc theo ngày, phí hoặc chỗ còn. Web lưu bộ lọc trên URL. Sinh viên có thể lưu workshop, xem lịch sử và mục **Sắp tham dự**, tải lịch `.ics`, mở vé QR và xem hoặc đánh dấu thông báo đã đọc. Thanh điều hướng hiển thị số thông báo chưa đọc.
+- **Danh sách chờ.** Workshop miễn phí đã hết chỗ có thể nhận danh sách chờ. Khi có chỗ, hệ thống gửi lời mời có hạn. Sinh viên xác nhận trong thời hạn để giữ đăng ký. PostgreSQL khóa theo workshop khi cấp chỗ để tránh vượt sức chứa.
+- **Sau workshop.** Sinh viên đáp ứng điều kiện điểm danh có thể gửi phản hồi và nhận chứng nhận do ADMIN phát hành. Mã xác minh có trang công khai. ADMIN có thể thu hồi chứng nhận.
+- **Quản trị.** ADMIN quản lý phòng và workshop, xem người tham dự, xuất CSV điểm danh, tra nhật ký hoạt động, theo dõi hàng đợi email, đối soát thanh toán và xem dashboard, báo cáo thống kê. ADMIN có thể gửi PDF để hệ thống tóm tắt nội dung và gợi ý tên diễn giả.
+- **Điểm danh.** Web dùng chung trang đăng nhập, xác thực vai trò ở backend và đưa STAFF đến `/check-in`. Android hỗ trợ tải danh sách vé vào Room, quét QR bằng camera hoặc từ ảnh, rồi đồng bộ theo batch bằng WorkManager. Khi workshop bật yêu cầu phân công, ADMIN quản lý quyền theo workshop. Batch offline của STAFF bị thu hồi quyền có thể chuyển cho ADMIN duyệt. Gửi lại cùng batch sau khi duyệt không tạo thêm lượt check-in.
+- **Thông báo và khôi phục tài khoản.** Có hộp thư in-app, tùy chọn email và Telegram, cùng luồng gửi link đặt lại mật khẩu qua email khi được bật. Luồng thông báo đăng ký hỗ trợ transactional outbox và RabbitMQ khi triển khai profile messaging.
+- **Thanh toán thử.** Mặc định môi trường phát triển dùng `MOCK`. Stripe Checkout chỉ hỗ trợ test mode, với xác minh chữ ký webhook, xử lý gửi lặp và đối soát phiên. Xác nhận hoàn tiền sandbox nội bộ áp dụng cho giao dịch `MOCK`. Profile `prod` chưa có adapter thu tiền thật.
 
-![FastAPI](https://img.shields.io/badge/FastAPI-005571?style=for-the-badge&logo=fastapi)
-![Python](https://img.shields.io/badge/Python-3776AB?style=for-the-badge&logo=python&logoColor=white)
-![Google Gemini](https://img.shields.io/badge/Gemini%20LLM-8E75B2?style=for-the-badge&logo=googlegemini&logoColor=white)
-
-![Android](https://img.shields.io/badge/Android-3DDC84?style=for-the-badge&logo=android&logoColor=white)
-![Room Database](https://img.shields.io/badge/Room%20Database-3DDC84?style=for-the-badge&logo=android&logoColor=white)
-
-![PostgreSQL](https://img.shields.io/badge/PostgreSQL-316192?style=for-the-badge&logo=postgresql&logoColor=white)
-![Redis](https://img.shields.io/badge/Redis-DC382D?style=for-the-badge&logo=redis&logoColor=white)
-
-![Docker](https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white)
-![Cloudinary](https://img.shields.io/badge/Cloudinary-3448C5?style=for-the-badge&logo=cloudinary&logoColor=white)
-
-**UniHub-Workshop** là một hệ thống quản lý hội thảo (workshop) toàn diện dành cho môi trường đại học. Hệ thống hỗ trợ từ việc quản lý địa điểm (phòng học/hội trường), lập lịch workshop, đăng ký tham gia, điểm danh bằng mã QR, đến việc tự động tóm tắt nội dung bằng AI.
-
----
-
-## 🛠️ Công nghệ sử dụng
-
-| Thành phần | Công nghệ | Mô tả |
-|---|---|---|
-| Backend (Core Service) | Java | Ngôn ngữ chính cho hệ thống backend |
-|  | Spring Boot | Framework xây dựng RESTful API và xử lý nghiệp vụ |
-|  | PostgreSQL | Cơ sở dữ liệu chính của hệ thống |
-|  | Flyway | Quản lý migration database |
-|  | Redis | Cache session và dữ liệu tạm thời |
-|  | Spring Security + JWT | Xác thực và phân quyền Stateless JWT |
-|  | Swagger | Tài liệu hóa API |
-|  | Docker | Container hóa backend service |
-|  | Cloudinary | Lưu trữ và quản lý hình ảnh |
-|  | Supabase | Hosting PostgreSQL và lưu trữ file CSV |
-| AI Microservice | FastAPI | Xây dựng AI service độc lập |
-|  | Gemini API / Groq API | Tích hợp mô hình LLM cho các chức năng AI |
-|  | PyPDF2 | Xử lý và trích xuất nội dung PDF |
-|  | Docker Internal Network | AI service hoạt động độc lập theo kiến trúc microservice bất đồng bộ |
-| Frontend (Web Admin) | React + Vite | Xây dựng giao diện web quản trị |
-|  | Tailwind CSS | Thiết kế giao diện responsive hiện đại |
-|  | Recharts | Hiển thị biểu đồ và thống kê |
-|  | React Context API | Quản lý state phía client |
-| Mobile Application | Android Native (Java) | Ứng dụng mobile quét mã điểm danh workshop |
-
----
-
-## ✨ Tính năng nổi bật
-
-### 🖥️ Hệ thống (Core Infrastructure)
-- **Kiểm soát tải và giữ chỗ:** Redis xử lý rate limiting. PostgreSQL khóa hàng workshop để cấp chỗ và cập nhật số chỗ trong cùng giao dịch với đăng ký.
-
-- **Idempotency thanh toán:** PostgreSQL lưu khóa idempotency và trả lại kết quả đã hoàn tất khi client gửi lại cùng khóa. Các trường hợp nhà cung cấp chưa xác định được kết quả cần được đối soát.
-
-- **Tự phục hồi & Chịu lỗi (Fault Tolerance):** Tích hợp Circuit Breaker bảo vệ luồng chính không bị sập dây chuyền khi cổng thanh toán hoặc các API bên ngoài gặp sự cố (Timeout/Unavailable).
-
-- **Hệ thống thông báo Đa kênh:** Phát luồng sự kiện bất đồng bộ (Event-Driven) để gửi thông báo qua Email, Telegram và In-app khi đăng ký thành công, nhắc lịch lúc 18h hằng ngày hoặc khi workshop bị hủy.
-
-### 👨‍💼 Quản trị viên (Admin Dashboard)
-- **Quản lý Workshop:** Tạo, chỉnh sửa, xuất bản hoặc hủy các workshop. Theo dõi trạng thái thời gian thực.
-
-- **Quản lý Phòng:** Quản lý sức chứa và sơ đồ mặt bằng (floor maps) được lưu trữ trên Cloudinary.
-
-- **AI Summary:** Tự động tóm tắt nội dung và trích xuất tên diễn giả từ file PDF giới thiệu workshop bằng mô hình ngôn ngữ lớn (LLM).
-
-- **Thống kê chuyên sâu:** Theo dõi doanh thu, tỷ lệ lấp đầy phòng và xu hướng đăng ký thông qua biểu đồ trực quan (Recharts).
-
-- **Đồng bộ sinh viên:** Tự động đồng bộ danh sách sinh viên từ file CSV trên Supabase Storage.
-
-### 🎓 Sinh viên (Student Dashboard)
-- **Khám phá Workshop:** Xem danh sách các workshop sắp diễn ra, lọc theo chủ đề hoặc thời gian.
-
-- **Đăng ký & Thanh toán:** Quy trình đăng ký nhanh chóng với tích hợp giả lập cổng thanh toán.
-
-- **Điểm danh:** Sử dụng mã QR để điểm danh nhanh tại sảnh workshop.
-
-- **Theo dõi lịch trình:** Quản lý danh sách các workshop đã đăng ký và trạng thái thanh toán.
-
-- **Liên kết Telegram:** Kết nối tài khoản UniHub với Telegram bot của hệ thống chỉ bằng 1 cú click và nhận thông báo trực tiếp qua tài khoản Telegram này.
-
-### 📱 Nhân sự check-in (Android Offline-First)
-- **Quét mã QR Offline-first:** Ứng dụng Android cho phép tải trước danh sách mã QR hợp lệ về thiết bị (SQLite), hỗ trợ nhân viên quét mã điểm danh mượt mà ngay cả khi mất kết nối mạng (No Internet).
-
-- **Đồng bộ thông minh:** Tự động phát hiện khi có mạng và đồng bộ dữ liệu điểm danh lên máy chủ (PostgreSQL) theo batch, hoặc cho phép đồng bộ thủ công.
-
-- **Kiểm tra gian lận vé:** Phát hiện ngay lập tức vé giả, vé không thuộc sự kiện hoặc vé đã được quét trước đó (tránh check-in trùng lặp).
-
----
-
-## 📂 Cấu trúc dự án
-
-```text
-UniHub-Workshop/
-├── backend/            # Spring Boot Core API
-├── frontend/           # React Admin Dashboard
-├── mobile/             # Native Android App (Java)
-├── ai-service/         # FastAPI Microservice (AI Processing)
-├── blueprint/          # Tài liệu đặc tả & Specs kỹ thuật
-│   └── specs/          # Chi tiết nghiệp vụ (Authentication, AI, Attendance...)
-└── docker-compose.yml  # Cấu hình Docker (Redis, DB, ...)
-```
-
----
-
-## 🏗️ Kiến trúc hệ thống
+## Kiến trúc
 
 ```mermaid
 flowchart LR
-
-    User["User<br/>(Student/Admin/Staff)"]
-
-    LB["Nginx / Load Balancer"]
-
-    subgraph CoreSystem["Core System"]
-        Core["Spring Boot Core<br/>(REST API, Security, Jobs)"]
-    end
-
-    DB[("PostgreSQL<br/>(Primary Data)")]
-    Redis[("Redis<br/>(Rate Limit, Cache)")]
-
-    subgraph AIMicroservice["AI Microservice"]
-        AI["FastAPI<br/>(PDF Processing)"]
-    end
-
-    subgraph ExternalSystems["External Systems"]
-        Payment["Payment Gateway<br/>(Mock)"]
-        LLM["LLM Provider<br/>(Gemini/Groq)"]
-        Cloudinary["Cloudinary<br/>(Image Hosting)"]
-        Supabase["Supabase Storage<br/>(CSV Source)"]
-    end
-
-    User -->|HTTPS| LB
-    LB -->|Reverse Proxy| Core
-
-    Core <--> |JDBC / ACID Transactions| DB
-    Core <--> |Redis client| Redis
-
-    Core -->|REST Async| AI
-    AI -->|API Call| LLM
-
-    Core -->|REST + Circuit Breaker| Payment
-    Core -->|Upload API| Cloudinary
-    Supabase -.->|Nightly CSV Sync| Core
+    Web["Web sinh viên, ADMIN và STAFF"] --> Edge["Nginx + React"]
+    Mobile["Android · Room + WorkManager"] --> Edge
+    Edge -->|"/api/**"| Gateway["Spring Cloud Gateway"]
+    Gateway --> Backend["Spring Boot Core · JWT + nghiệp vụ"]
+    Backend --> Postgres[("PostgreSQL · Flyway")]
+    Backend --> Redis[("Redis · rate limit")]
+    Backend --> FastAPI["FastAPI · xử lý PDF"]
+    Backend <-->|"Outbox khi bật messaging"| RabbitMQ["RabbitMQ"]
+    FastAPI --> LLM["Gemini hoặc Groq khi cấu hình"]
+    Backend --> Providers["SMTP, Telegram, Cloudinary hoặc Stripe test khi cấu hình"]
 ```
 
----
+- `frontend/` chứa React 19, Vite, Tailwind CSS, Playwright và bộ đo hiệu năng.
+- `gateway/` và `backend/` dùng Spring Boot 4 và JDK 25. Gateway chuyển tiếp API. Backend sở hữu nghiệp vụ, xác thực và phân quyền. Flyway quản lý schema qua V24, gồm phân công STAFF và bàn giao batch offline.
+- `ai-service/` cung cấp API FastAPI cho xử lý PDF. Docker và CI dùng Python 3.11.
+- `mobile/` là ứng dụng check-in Android viết bằng Java, chạy từ Android 10 (API 29) và build với Android SDK 36.
+- `ops/` chứa cấu hình Prometheus và công cụ triển khai release theo digest.
 
-## 🔧 Yêu cầu môi trường
+## Chạy local bằng Docker
 
-### 🖥️ Phần mềm cần cài đặt
+Cần Docker đang chạy và Docker Compose 2.24.4 trở lên. Base Compose cấu hình PostgreSQL qua `DB_URL`. Ví dụ bên dưới dùng overlay CI để tạo một PostgreSQL riêng trong Docker. Có thể chạy bằng Bash hoặc Git Bash từ thư mục gốc.
 
-| Công cụ | Phiên bản tối thiểu | Ghi chú |
-|---|---|---|
-| **Java (JDK)** | 25 | Backend Spring Boot yêu cầu Java 25 (`eclipse-temurin:25`) |
-| **Maven** | 3.9+ | Build tool cho backend (wrapper `mvnw` đã được đính kèm) |
-| **Node.js** | 22.19.0+ | Chạy frontend React/Vite |
-| **npm** | 11.6.3+ | Package manager cho frontend |
-| **Python** | 3.10+ | Chạy AI Microservice (FastAPI) |
-| **pip** | Mới nhất | Cài đặt dependencies Python |
-| **Docker** | 24.0+ | Container hóa toàn bộ hệ thống |
-| **Docker Compose** | 2.20+ | Orchestrate các services |
-| **Android Studio** | Ladybug (2024.2) trở lên | Build và chạy ứng dụng Android |
-| **Android SDK** | API Level 36 (compileSdk) | `minSdk = 29` (Android 10 trở lên) |
+Tạo file `.env.local` theo mẫu sau. Thay các chuỗi `replace-...` bằng giá trị ngẫu nhiên và dùng hai khóa JWT khác nhau, mỗi khóa ít nhất 32 ký tự. File này được Git bỏ qua. [Mẫu biến môi trường đầy đủ](.env.example)
 
-### 📊 Định dạng File CSV Đồng bộ Sinh viên
-Để tác vụ ngầm nạp dữ liệu sinh viên qua đêm hoạt động chính xác, file CSV được cấu hình lưu trữ tại `SYNC_STUDENTS_URL` bắt buộc phải tuân thủ nghiêm ngặt định dạng cấu trúc Schema sau:
-
-* **Tên các trường tiêu đề (Header):** `student_code`, `full_name`, `email`, `phone_number`
-* **Quy ước dữ liệu:**
-  * `student_code` (*Bắt buộc*): Chuỗi định danh duy nhất (MSSV) - Dùng làm khóa chính đối soát câu lệnh Upsert.
-  * `full_name` (*Bắt buộc*): Họ và tên đầy đủ của sinh viên.
-  * `email` (*Bắt buộc*): Địa chỉ email trường học dùng để gửi vé QR và thông báo.
-  * `phone_number` (*Tùy chọn*): Số điện thoại liên hệ (có thể để trống).
-
-**Ví dụ nội dung file mẫu chuẩn (`students.csv`):**
-```csv
-student_code,full_name,email,phone_number
-23127001,Student 0001,23127001@student.unihub.edu.vn,0900000001
-21127002,Student 0002,21127002@student.unihub.edu.vn,0900000002
-21127003,Student 0003,21127003@student.unihub.edu.vn,
+```dotenv
+DB_URL=jdbc:postgresql://postgres:5432/unihub
+DB_USERNAME=unihub
+DB_PASSWORD=replace-with-a-local-db-password
+JWT_ACCESS_SECRET=replace-with-a-random-access-secret-at-least-32-characters
+JWT_REFRESH_SECRET=replace-with-a-different-refresh-secret-at-least-32-characters
+FRONTEND_PORT=127.0.0.1:80
+FRONTEND_URL=http://localhost
+PAYMENT_PROVIDER=MOCK
+NOTIFICATION_EMAIL_ENABLED=false
+NOTIFICATION_TELEGRAM_ENABLED=false
+LLM_PROVIDER=mock
 ```
 
-### 🔑 Biến môi trường & API Keys
-
-Sao chép file `.env.example` ở thư mục gốc thành `.env.production` (cho Docker) hoặc vào `.env` trong từng module (cho chạy thủ công), sau đó điền đầy đủ các giá trị:
-
-| Biến | Mô tả | Bắt buộc |
-|---|---|---|
-| `LLM_PROVIDER` | Provider LLM: `gemini` hoặc `groq` | ✅ |
-| `LLM_API_KEY` | API Key của Gemini hoặc Groq | ✅ |
-| `LLM_MODEL` | Tên model LLM (vd: `gemini-flash-latest`) | ✅ |
-| `DB_URL` | JDBC URL tới PostgreSQL (Supabase) | ✅ |
-| `DB_USERNAME` | Username kết nối database | ✅ |
-| `DB_PASSWORD` | Password kết nối database | ✅ |
-| `REDIS_HOST` | Hostname Redis (dùng `redis` khi chạy Docker) | ✅ |
-| `REDIS_PORT` | Port Redis (mặc định `6379`) | ✅ |
-| `REDIS_PASSWORD` | Password Redis (để trống nếu không đặt) | ⬜ |
-| `CLOUDINARY_CLOUD_NAME` | Cloud name từ Cloudinary dashboard | ✅ |
-| `CLOUDINARY_API_KEY` | API Key Cloudinary | ✅ |
-| `CLOUDINARY_API_SECRET` | API Secret Cloudinary | ✅ |
-| `MAIL_HOST` | SMTP host (vd: `smtp.gmail.com`) | ✅ |
-| `MAIL_PORT` | SMTP port (vd: `587`) | ✅ |
-| `MAIL_USERNAME` | Email gửi thông báo | ✅ |
-| `MAIL_PASSWORD` | App Password của email | ✅ |
-| `TELEGRAM_BOT_TOKEN` | Token Telegram Bot | ✅ |
-| `TELEGRAM_WEBHOOK_TOKEN` | Secret token cho Telegram webhook | ✅ |
-| `JWT_ACCESS_SECRET` | Secret ký JWT Access Token (≥32 ký tự) | ✅ |
-| `JWT_REFRESH_SECRET` | Secret ký JWT Refresh Token (≥32 ký tự) | ✅ |
-| `SYNC_STUDENTS_URL` | URL file CSV sinh viên trên Supabase Storage | ✅ |
-| `VITE_TELEGRAM_BOT` | Username Telegram Bot (không có `@`) | ✅ |
-
-### 🌐 Dịch vụ bên ngoài cần có tài khoản
-
-| Dịch vụ | Mục đích | Link đăng ký |
-|---|---|---|
-| **Supabase** | Hosting PostgreSQL & lưu trữ file CSV sinh viên | [supabase.com](https://supabase.com) |
-| **Cloudinary** | Lưu trữ hình ảnh phòng học / sơ đồ mặt bằng | [cloudinary.com](https://cloudinary.com) |
-| **Google AI Studio** | Lấy Gemini API Key | [aistudio.google.com](https://aistudio.google.com) |
-| **Telegram BotFather** | Tạo bot nhận thông báo | [@BotFather](https://t.me/BotFather) |
-| **Gmail** | SMTP gửi email thông báo (cần bật App Password) | [myaccount.google.com](https://myaccount.google.com/apppasswords) |
-
----
-
-## 🚀 Cài đặt và Chạy dự án
-- **Lưu ý:** Phải cài đặt môi trường (file `.env` tại các thư mục và file `.env.production` tại root) như phần `🔧 Yêu cầu môi trường` trước khi chạy dự án.
-
-### Phương án 1: Chạy bằng Docker (Khuyên dùng cho Production/Test nhanh)
-Docker Compose chạy Nginx/React, Spring Cloud Gateway, backend, FastAPI và Redis. Cấu hình PostgreSQL bên ngoài qua DB_URL. Xem [kiến trúc và rollback Phase 1](docs/microservices-phase-1.md), [Identity & Notification Phase 2](docs/microservices-phase-2.md), [Workshop & Registration Phase 3](docs/microservices-phase-3.md) và [Payment & Attendance Phase 4](docs/microservices-phase-4.md).
-
-[AI & Analytics Phase 5](docs/microservices-phase-5.md) mô tả hàng đợi tài liệu, báo cáo và cách quay lui.
-
-[Production & DevOps Phase 6](docs/microservices-phase-6.md) mô tả CI, monitoring và quy trình triển khai theo digest đã kiểm chứng.
-
-Xem [lộ trình web](docs/web-development-roadmap.md) và [các spec phát triển tiếp theo](docs/specs/README.md) cho hoàn tiền sandbox, tích hợp thanh toán và kiểm chứng staging.
-
-1. Khởi chạy cụm dịch vụ Web hệ thống:
-```bash
-docker compose --env-file .env.production up -d --build --wait
-```
-Sau khi chạy xong, truy cập Web App tại: http://localhost (Nginx đã tự động handle port 80).
-
-2. Khởi chạy ứng dụng Mobile để test với cụm Docker:
-* Mở **Android Studio** và chọn **Open** thư mục `mobile`, chờ sync Gradle hoàn tất.
-
-* Mở tab **Build Variants** (ở thanh công cụ dọc góc trái phía dưới), tại module `app`, đổi **Active Build Variant** sang **`dockerLocal`**. Hệ thống sẽ tự động bốc cấu hình `BASE_URL` trỏ thẳng về cổng Nginx `http://10.0.2.2/` của cụm Docker.
-
-* Kết nối thiết bị giả lập (Android Emulator) và nhấn nút **Run** để cài đặt app.
-
-### Phương án 2: Chạy thủ công (Khuyên dùng cho Development)
-Bật các service bên thứ 3 (PostgreSQL, Redis) bằng Docker trước, sau đó chạy từng module:
-
-1. Khởi động AI Microservice (FastAPI):
-```bash
-cd ai-service
-pip install -r requirements.txt
-uvicorn main:app --reload --port 8000
+```sh
+export UNIHUB_ENV_FILE=.env.local
+docker compose -p unihub-local --env-file "$UNIHUB_ENV_FILE" \
+  -f docker-compose.yml -f .github/ci/compose.yml up -d --build --wait
+docker compose -p unihub-local --env-file "$UNIHUB_ENV_FILE" \
+  -f docker-compose.yml -f .github/ci/compose.yml ps
+curl -f http://localhost/api/test
 ```
 
-2. Khởi động Backend Core (Spring Boot):
-```bash
-cd backend
-./mvnw spring-boot:run
+Mở [UniHub local](http://localhost). Docker chạy Nginx/React, Gateway, Backend, FastAPI, Redis và PostgreSQL của overlay. Overlay này cũng bật xác nhận hoàn tiền sandbox. Nếu cổng 80 đã được dùng, đổi `FRONTEND_PORT` thành `127.0.0.1:18080`, cập nhật `FRONTEND_URL` tương ứng và mở web tại cổng mới. `UNIHUB_ENV_FILE` chỉ định file backend nhận vào container. `--env-file` cung cấp giá trị nội suy cho Compose.
+
+Nếu Docker báo dải IP bị trùng khi chạy song song nhiều stack, đặt cả ba biến `EDGE_SUBNET`, `EDGE_IP_RANGE` và `NGINX_EDGE_IP` theo một subnet còn trống. Dùng `docker network ls` và `docker network inspect` để xem các subnet đã cấp. Ví dụ dùng `172.29.99.0/24`, `172.29.99.128/25` và `172.29.99.2` tương ứng. Giữ IP Nginx trong subnet và ngoài dải cấp phát động.
+
+### Chạy theo từng module
+
+- **Backend và Gateway.** Dùng JDK 25, PostgreSQL và Redis local. Đặt biến môi trường hoặc tạo `backend/.env` với địa chỉ DB, Redis, khóa JWT và origin web. Chạy `./mvnw spring-boot:run` trong `backend/` hoặc `.\mvnw.cmd spring-boot:run` trên Windows. Gateway là module riêng, có thể chạy `mvn -f gateway/pom.xml spring-boot:run` từ thư mục gốc. Mặc định backend nghe ở 8080 và gateway ở 8081.
+- **Web.** Dùng Node.js từ 22.19.0 và npm từ 11.6.3. Trong `frontend/`, chạy `npm ci` rồi `npm run dev`. Vite mặc định dùng cổng 5173. Web dev mặc định gọi `http://localhost:8080/api/v1`. Nếu chạy qua gateway, đặt `VITE_API_BASE_URL=http://localhost:8081/api/v1` trong `frontend/.env.local`. Bản Docker dùng `/api/v1` cùng origin.
+- **FastAPI.** Dùng Python 3.11. Trong `ai-service/`, cài `python -m pip install -r requirements.txt` rồi chạy `uvicorn main:app --reload --port 8000`. Đặt `AI_SERVICE_URL=http://localhost:8000` khi backend cũng chạy trực tiếp trên host. Xem [API xử lý PDF](ai-service/README.md).
+- **Android.** Mở `mobile/` trong Android Studio, đặt Gradle JDK 21 và cài Android SDK 36. Chọn flavor `dockerLocal` để kết nối emulator tới Nginx qua `http://10.0.2.2/`, hoặc `manualDev` để gọi backend ở `http://10.0.2.2:8080/`. Với cổng Docker khác hoặc thiết bị thật, kiểm tra `BASE_URL` của flavor trong [Gradle](mobile/app/build.gradle.kts) và dùng địa chỉ thiết bị có thể truy cập.
+
+### Cấu hình theo tính năng
+
+- **RabbitMQ.** Bật `NOTIFICATION_OUTBOX_ENABLED=true` và chạy Compose với `--profile messaging`. Đặt `RABBITMQ_USER` và `RABBITMQ_PASSWORD` cùng giá trị cho broker và backend.
+- **Email và Telegram.** Bật kênh cần dùng, cấu hình SMTP qua `MAIL_*` hoặc Telegram qua `TELEGRAM_BOT_TOKEN` và `TELEGRAM_WEBHOOK_TOKEN`. `VITE_TELEGRAM_BOT` là tên bot công khai đi vào bản build web. Luồng đặt lại mật khẩu cần SMTP, `PASSWORD_RESET_ENABLED=true`, `PASSWORD_RESET_SECRET` và `FRONTEND_URL` đúng để tạo link. [Thiết lập và kiểm thử email](docs/specs/account-recovery-notifications.md)
+- **AI và dữ liệu ngoài.** Cấu hình `LLM_PROVIDER`, `LLM_API_KEY`, `LLM_MODEL` để chạy với nhà cung cấp LLM. Cloudinary dùng `CLOUDINARY_*`. Tác vụ nhập sinh viên đọc CSV từ `SYNC_STUDENTS_URL` với các cột `student_code,full_name,email,phone_number`. Cột `phone_number` có thể để trống.
+- **Stripe.** Trên staging cô lập, chọn `PAYMENT_PROVIDER=STRIPE_SANDBOX`, bật `STRIPE_CHECKOUT_ENABLED` và cấp khóa test, webhook secret tương ứng. [Hướng dẫn checkout, webhook và đối soát](docs/specs/payment-provider-rollout.md)
+
+## Kiểm thử
+
+Chạy các lệnh trong từng khối từ thư mục được ghi trên tiêu đề. Playwright và bộ đo hiệu năng dùng API fixture, nên không cần file env local, PostgreSQL thật hoặc khóa dịch vụ. Job Compose kiểm tra API thật qua Gateway với một PostgreSQL tạm và cấu hình được tạo riêng.
+
+**Web · `frontend/`**
+
+```sh
+npm ci
+npx playwright install chromium
+npm run test:read-cache
+npm run test:e2e
+npm run test:performance
 ```
 
-3. Khởi động Frontend Web (React):
+**Gateway và backend · thư mục gốc**
 
-```bash
-cd frontend
-npm install
-npm run dev
+```sh
+mvn -B -ntp -f gateway/pom.xml verify
+mvn -B -ntp -f backend/pom.xml verify
 ```
 
-4. Khởi chạy ứng dụng Mobile kết nối với Backend Local:
-* Mở **Android Studio** và chọn **Open** thư mục `mobile`, chờ sync Gradle hoàn tất.
+Các bài tích hợp backend dùng PostgreSQL và Redis. Để bật bộ tích hợp outbox, cấu hình thêm RabbitMQ, đặt `RUN_NOTIFICATION_OUTBOX_IT=true` và dùng DB thử riêng. [Cấu hình dịch vụ và test tương ứng trong CI](.github/workflows/ci.yml)
 
-* Mở tab **Build Variants** (ở thanh công cụ dọc góc trái phía dưới), tại module `app`, đổi **Active Build Variant** sang **`manualDev`**. Hệ thống sẽ tự động bốc cấu hình `BASE_URL` trỏ về cổng dịch vụ chạy local `http://10.0.2.2:8080/`.
+**FastAPI · `ai-service/`**
 
-* Kết nối thiết bị giả lập (Android Emulator) và nhấn nút **Run** để cài đặt app.
+```sh
+python -m pip install -r requirements-test.txt
+python -m unittest discover -s tests -v
+```
 
----
-<div align="center">
-  <b>Develped by the UniHub Team</b><br>
-  <i>Advanced Agentic Coding Project - 2026</i><br><br>
-  
-  [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-  [![Made for Students](https://img.shields.io/badge/Made%20for-Students-blue.svg)](#)
-</div>
+**Android · `mobile/`**
+
+```sh
+./gradlew testDockerLocalDebugUnitTest assembleDockerLocalDebug
+```
+
+Trên Windows, thay `./gradlew` bằng `.\gradlew.bat`. Để kiểm tra trên Android 15, tải roster, ngắt mạng, quét QR, thu hồi phân công trước khi bật mạng lại, rồi duyệt batch bằng tài khoản ADMIN. Chạm **Sync** hai lần. Lần đầu xác nhận lượt quét, lần hai hết bản ghi chờ và PostgreSQL vẫn có đúng một lượt check-in cho vé thử.
+
+## Triển khai và tài liệu
+
+GitHub Actions kiểm tra web E2E, ngân sách hiệu năng, FastAPI, Spring, Android, Compose và phụ thuộc. Job audit chặn advisory mức high hoặc critical ở cây phụ thuộc frontend và lưu báo cáo npm cùng Python. Workflow phát hành chạy thủ công trên `main` sau khi CI của commit tương ứng thành công, push image lên GHCR và xuất manifest theo digest. Triển khai lên host là bước riêng.
+
+Production dùng runtime file ngoài Git, HTTPS ở reverse proxy và PostgreSQL có backup đã kiểm tra khôi phục. Prometheus thu số liệu trên mạng nội bộ. Nếu schema còn tương thích, triển khai lại bằng manifest chứa digest của bản trước. Nếu migration không tương thích, dừng ghi và xác minh bản khôi phục trên DB riêng trước khi chuyển kết nối. [Runbook triển khai, monitoring và rollback](docs/microservices-phase-6.md)
+
+- [Gateway và hợp đồng API](docs/microservices-phase-1.md) · [Identity, RabbitMQ và outbox](docs/microservices-phase-2.md)
+- [Workshop, đăng ký và giữ chỗ](docs/microservices-phase-3.md) · [Thanh toán và điểm danh](docs/microservices-phase-4.md) · [AI và analytics](docs/microservices-phase-5.md)
+- [Lộ trình web](docs/web-development-roadmap.md) · [Spec phát triển](docs/specs/README.md) · [Vận hành workshop và pilot STAFF](docs/specs/admin-workshop-operations.md) · [Kiểm chứng staging](docs/specs/staging-release-verification.md)
