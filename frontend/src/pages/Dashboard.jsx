@@ -370,6 +370,12 @@ const Dashboard = () => {
                                                         <button onClick={() => { handleViewAttendances(w); setOpenActionId(null); }} className="w-full px-3 py-1.5 text-left text-[11px] text-gray-700 hover:bg-gray-50 transition">
                                                             View Attendances
                                                         </button>
+                                                        {['PUBLISHED', 'COMPLETED', 'CANCELLED'].includes(w.status) && (
+                                                            <button type="button" onClick={() => navigate(`/admin/workshops/${w.id}/followup`)}
+                                                                className="w-full px-3 py-1.5 text-left text-xs text-indigo-700 hover:bg-indigo-50">
+                                                                Feedback and certificates
+                                                            </button>
+                                                        )}
                                                         <button onClick={() => { handleViewStats(w.id); setOpenActionId(null); }} className="w-full px-3 py-1.5 text-left text-[11px] text-gray-700 hover:bg-gray-50 transition">
                                                             View Statistics
                                                         </button>

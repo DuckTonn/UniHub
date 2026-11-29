@@ -130,6 +130,24 @@ test('joins a full workshop waitlist, accepts an offer, and cancels the free boo
     await expect(page.getByText('You have no confirmed workshops coming up.')).toBeVisible();
 });
 
+test('saves workshop feedback from booking history and downloads the attendance certificate', async ({ page, studentApi }) => {
+    studentApi.prepareFollowup();
+    await signInTo(page, '/registration-history');
+    await page.getByRole('link', { name: 'Feedback and certificate' }).click();
+    const feedback = page.getByRole('region', { name: 'Workshop feedback' });
+    await feedback.getByLabel('How satisfied were you?').selectOption('5');
+    await feedback.getByLabel('How useful was the content?').selectOption('4');
+    await feedback.getByLabel('Comments (optional)').fill('Cảm ơn!');
+    await feedback.getByRole('button', { name: 'Save feedback' }).click();
+    await expect(feedback.getByRole('status')).toHaveText('Feedback saved.');
+    await page.reload();
+    await expect(feedback.getByLabel('Comments (optional)')).toHaveValue('Cảm ơn!');
+    const download = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Download certificate (PDF)' }).click();
+    expect((await download).suggestedFilename()).toBe('unihub-certificate-3.pdf');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize().width);
+});
+
 test('opens hosted sandbox checkout and waits for the server to release the QR', async ({ page, studentApi }) => {
     studentApi.hostedCheckout = true;
     await page.route('https://checkout.stripe.com/**', (route) => route.fulfill({

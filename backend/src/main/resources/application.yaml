@@ -83,6 +83,12 @@ app:
     join-enabled: ${WAITLIST_JOIN_ENABLED:true}
     offer-duration: ${WAITLIST_OFFER_DURATION:15m}
     poll-delay: ${WAITLIST_POLL_DELAY_MS:5000}
+  followup:
+    feedback-enabled: ${WORKSHOP_FEEDBACK_ENABLED:true}
+    feedback-window: ${WORKSHOP_FEEDBACK_WINDOW:14d}
+    issuance-enabled: ${WORKSHOP_CERTIFICATE_ISSUANCE_ENABLED:true}
+    reconciliation-window: ${WORKSHOP_CERTIFICATE_RECONCILIATION_WINDOW:24h}
+    issuer: ${WORKSHOP_CERTIFICATE_ISSUER:UniHub}
   sandbox-refunds:
     enabled: ${SANDBOX_REFUNDS_ENABLED:false}
     worker-enabled: ${SANDBOX_REFUNDS_WORKER_ENABLED:true}

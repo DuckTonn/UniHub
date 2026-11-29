@@ -141,7 +141,7 @@ export default function RegistrationHistoryPage() {
                 ) : (
                     <>
                         <RegistrationHistory pending={pending} history={history} now={now} onPay={openPayment}
-                            onCancel={cancel} cancellingId={cancellingId} onViewTicket={setTicket} />
+                            onCancel={cancel} cancellingId={cancellingId} onViewTicket={setTicket} showFollowup={user?.role === 'STUDENT'} />
                         <div className="workshop-pagination">
                             <PaginationControl currentPage={result.page} totalPages={result.totalPages}
                                 totalElements={result.totalElements} pageSize={PAGE_SIZE} itemLabel="registrations"

@@ -43,6 +43,7 @@ export const test = base.extend({
         ];
         let interruptFirstRead = true;
         let waitlistEntry = null;
+        let followup = null;
 
         await page.clock.setFixedTime(fixedTime);
         await page.route('**/api/v1/**', async (route) => {
@@ -83,6 +84,14 @@ export const test = base.extend({
             }
             if (method === 'GET' && path === '/me/workshop-waitlist') {
                 return paginate(waitlistEntry ? [waitlistEntry] : []);
+            }
+            if (method === 'GET' && path === '/me/registrations/3/followup' && followup) return reply(followup);
+            if (method === 'PUT' && path === '/me/registrations/3/feedback' && followup?.feedbackOpen) {
+                followup.feedback = request.postDataJSON();
+                return route.fulfill({ status: 204 });
+            }
+            if (method === 'GET' && path === '/me/registrations/3/certificate' && followup?.certificateStatus === 'VALID') {
+                return route.fulfill({ contentType: 'application/pdf', body: '%PDF-1.7\nFixture' });
             }
             if (path === '/workshops/3/waitlist/me') {
                 if (method === 'PUT') waitlistEntry ??= { id: 91, workshopId: 3, title: workshops[2].title, status: 'WAITING' };
@@ -170,6 +179,14 @@ export const test = base.extend({
         };
         calls.offerSeat = () => {
             Object.assign(waitlistEntry, { status: 'OFFERED', offerExpiresAt: '2026-06-15T08:15:00Z' });
+        };
+        calls.prepareFollowup = () => {
+            registrations.push(booking(workshops[2], {
+                endTime: '2026-06-14T10:00:00Z', status: 'SUCCESS', qrCode: 'QR-E2E-FOLLOWUP',
+            }));
+            followup = {
+                workshopTitle: workshops[2].title, checkedIn: true, feedbackOpen: true, feedback: null, certificateStatus: 'VALID',
+            };
         };
         calls.prepareUpcoming = () => {
             registrations.push(booking(workshops[0], { status: 'SUCCESS', qrCode: 'QR-E2E-UPCOMING', roomName: 'Innovation Lab' }));
