@@ -23,6 +23,8 @@ const AttendanceModal = ({ workshop, onClose }) => {
     const [search, setSearch] = useState('');
     const [keyword, setKeyword] = useState('');
     const [checkedIn, setCheckedIn] = useState('');
+    const [exporting, setExporting] = useState(false);
+    const [exportError, setExportError] = useState('');
     const load = useCallback(() => adminWorkshopService.getAttendances(workshop.id, page, PAGE_SIZE, {
         q: keyword || undefined, checkedIn: checkedIn || undefined,
     }), [workshop.id, page, keyword, checkedIn]);
@@ -39,6 +41,29 @@ const AttendanceModal = ({ workshop, onClose }) => {
 
     const totalElements = data?.totalElements ?? 0;
     const totalPages = data?.totalPages ?? 0;
+
+    async function downloadAttendance() {
+        setExporting(true);
+        setExportError('');
+        try {
+            const file = await adminWorkshopService.exportAttendances(workshop.id, {
+                q: keyword || undefined, checkedIn: checkedIn || undefined,
+            });
+            const url = URL.createObjectURL(file);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `unihub-attendance-${workshop.id}.csv`;
+            document.body.append(link);
+            link.click();
+            link.remove();
+            window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+        } catch (failure) {
+            setExportError(failure.status === 409 ? 'The export is limited to 5,000 rows. Narrow the filters.'
+                : 'Couldn’t download the attendance report. Try again.');
+        } finally {
+            setExporting(false);
+        }
+    }
 
     /* ── render ── */
     return (
@@ -121,6 +146,13 @@ const AttendanceModal = ({ workshop, onClose }) => {
                     <button className="rounded-lg bg-indigo-700 px-3 py-2 text-sm text-white">Search</button>
                     <button type="button" className="rounded-lg border border-indigo-300 px-3 py-2 text-sm text-indigo-700" onClick={retry}>Refresh</button>
                 </form>
+                <div className="flex flex-wrap items-center gap-2 px-4 py-2">
+                    <button type="button" className="min-h-11 rounded-lg border border-indigo-300 px-3 text-sm text-indigo-700 disabled:opacity-50"
+                        disabled={exporting || loading || Boolean(error)} onClick={() => void downloadAttendance()}>
+                        {exporting ? 'Exporting…' : 'Download filtered CSV'}
+                    </button>
+                    {exportError && <p role="alert" className="text-sm text-red-700">{exportError}</p>}
+                </div>
 
                 {/* ── Body ── */}
                 <div className="flex-1 overflow-auto">

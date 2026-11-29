@@ -90,6 +90,14 @@ const adminWorkshopService = {
         return axiosClient.get(`${adminWorkshopUrl}/${id}/attendances`, { params: { page, size, ...filters } });
     },
 
+    exportAttendances(id, filters) {
+        return axiosClient.get(`${adminWorkshopUrl}/${id}/attendances/export.csv`, { params: filters, responseType: 'blob' });
+    },
+
+    auditLog(id, before) {
+        return axiosClient.get(`${adminWorkshopUrl}/${id}/audit-log`, { params: { before: before || undefined } });
+    },
+
     /**
      * Get global statistics across all workshops (Admin only).
      */

@@ -8,6 +8,7 @@ const envelope = (content) => ({ content, page: 0, totalElements: content.length
 test('admin reviews drafts, filters attendance and opens the payment queue for the workshop', async ({ page }) => {
     let status;
     let attendanceFilter;
+    let exportFilter;
     let paymentFilter;
     let interrupted = false;
     await page.addInitScript(() => {
@@ -28,6 +29,16 @@ test('admin reviews drafts, filters attendance and opens the payment queue for t
         if (pathname.endsWith('/attendances')) {
             attendanceFilter = searchParams.get('checkedIn');
             return route.fulfill({ json: envelope(attendanceFilter === 'false' ? [{ registrationId: 5, fullName: 'Test Student', checkedIn: false }] : []) });
+        }
+        if (pathname.endsWith('/attendances/export.csv')) {
+            exportFilter = searchParams.get('checkedIn');
+            return route.fulfill({ contentType: 'text/csv', body: 'Student code,Full name,Check-in status,Checked-in at\r\n' });
+        }
+        if (pathname.endsWith('/audit-log')) {
+            return route.fulfill({ json: { content: [{
+                id: 11, actorId: 9, actorName: 'Test Admin', action: 'ATTENDANCE_EXPORTED', targetId: '31',
+                requestId, occurredAt: '2026-06-15T08:00:00+07:00', detail: 'rows=1, checkedIn=false',
+            }] } });
         }
         if (pathname.endsWith('/admin/payments')) {
             paymentFilter = searchParams.get('workshopId');
@@ -51,6 +62,10 @@ test('admin reviews drafts, filters attendance and opens the payment queue for t
     await dialog.getByLabel('Check-in status').selectOption('false');
     await expect(dialog.getByText('Test Student')).toBeVisible();
     expect(attendanceFilter).toBe('false');
+    const download = page.waitForEvent('download');
+    await dialog.getByRole('button', { name: 'Download filtered CSV' }).click();
+    expect((await download).suggestedFilename()).toBe('unihub-attendance-31.csv');
+    expect(exportFilter).toBe('false');
     await dialog.getByRole('button', { name: 'Close', exact: true }).first().click();
     await actions.click();
     await page.getByRole('row').getByRole('button', { name: 'Review payments' }).click();
@@ -58,6 +73,11 @@ test('admin reviews drafts, filters attendance and opens the payment queue for t
     expect(paymentFilter).toBe('31');
     await page.getByRole('button', { name: 'Try again' }).click();
     await expect(page.getByText('Confirm refund with the provider')).toBeVisible();
+    await page.goto('/admin');
+    await actions.click();
+    await page.getByRole('button', { name: 'Activity log' }).click();
+    await expect(page.getByRole('heading', { name: 'Attendance CSV exported' })).toBeVisible();
+    await expect(page.getByRole('main').getByText(requestId)).toBeVisible();
 });
 
 test('admin retries sandbox confirmation with the original key and sees the recorded refund', async ({ page }) => {

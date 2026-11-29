@@ -23,6 +23,7 @@ const WorkshopWaitlistPage = lazy(() => import('./pages/WorkshopWaitlistPage'));
 const WorkshopFollowupPage = lazy(() => import('./pages/WorkshopFollowupPage'));
 const CertificateVerificationPage = lazy(() => import('./pages/CertificateVerificationPage'));
 const AdminWorkshopFollowupPage = lazy(() => import('./pages/AdminWorkshopFollowupPage'));
+const WorkshopAuditPage = lazy(() => import('./pages/WorkshopAuditPage'));
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 const StatisticsPage = lazy(() => import('./pages/StatisticsPage'));
 const RoomsPage = lazy(() => import('./pages/RoomsPage'));
@@ -123,6 +124,7 @@ const App = () => {
                                 <Route path="/admin/payments" element={<AdminPaymentsPage />} />
                                 <Route path="/admin/email" element={<AdminEmailPage />} />
                                 <Route path="/admin/workshops/:workshopId/followup" element={<AdminWorkshopFollowupPage />} />
+                                <Route path="/admin/workshops/:workshopId/audit" element={<WorkshopAuditPage />} />
                             </Route>
 
                             <Route element={<ProtectedRoute allowedRoles={['STAFF']} />}>
