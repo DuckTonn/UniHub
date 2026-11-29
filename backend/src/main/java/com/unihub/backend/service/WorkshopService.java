@@ -34,6 +34,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Service
@@ -46,6 +47,7 @@ public class WorkshopService {
     private final RegistrationRepository registrationRepository;
     private final PaymentRepository paymentRepository;
     private final ApplicationEventPublisher eventPublisher;
+    private final WorkshopWaitlistService waitlist;
 
     // ────────────── Admin ──────────────
 
@@ -122,21 +124,25 @@ public class WorkshopService {
     }
 
     public PageResponse<WorkshopResponse> getPublishedWorkshops(Long userId, int page, int size, WorkshopFilters filters) {
-        Map<Long, String> userRegistrationStatuses = getUserRegistrationStatuses(userId);
-
         PageRequest paging = PageRequest.of(page, size);
         Page<Workshop> workshopPage = filters.isEmpty() ? workshopRepository.findAllPublishedWithRoom(paging)
                 : workshopRepository.searchPublishedWithRoom(filters.q(),
                         filters.from() == null, filters.from() == null ? null : filters.from().atStartOfDay(),
                         filters.to() == null, filters.to() == null ? null : filters.to().plusDays(1).atStartOfDay(),
                         filters.fee() == null ? "" : filters.fee().name(), filters.seatsAvailable(), paging);
+        return workshopPage(workshopPage, userId);
+    }
 
+    private PageResponse<WorkshopResponse> workshopPage(Page<Workshop> workshopPage, Long userId) {
+        Map<Long, String> userRegistrationStatuses = getUserRegistrationStatuses(userId);
         List<Long> workshopIds = workshopPage.getContent().stream().map(Workshop::getId).toList();
         Map<Long, Long> successfulCounts = getSuccessfulCountsForWorkshops(workshopIds);
+        Set<Long> savedIds = savedIds(userId, workshopIds);
 
         List<WorkshopResponse> content = workshopPage.getContent()
                 .stream()
-                .map(w -> toResponse(w, userRegistrationStatuses.get(w.getId()), successfulCounts.getOrDefault(w.getId(), 0L)))
+                .map(w -> toResponse(w, userRegistrationStatuses.get(w.getId()), successfulCounts.getOrDefault(w.getId(), 0L),
+                        userId == null ? null : savedIds.contains(w.getId())))
                 .toList();
 
         return PageResponse.<WorkshopResponse>builder()
@@ -152,6 +158,26 @@ public class WorkshopService {
     public WorkshopResponse getWorkshopById(Long id) {
         Workshop workshop = findWorkshopWithRoomOrThrow(id);
         return toResponse(workshop);
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<WorkshopResponse> getSavedWorkshops(Long userId, int page, int size) {
+        return workshopPage(workshopRepository.findSavedWorkshops(userId, PageRequest.of(page, size)), userId);
+    }
+
+    @Transactional
+    public void saveWorkshop(Long userId, Long workshopId) {
+        Workshop workshop = workshopRepository.findByIdForUpdate(workshopId)
+                .orElseThrow(() -> new ResourceNotFoundException("Workshop not found"));
+        if (!"PUBLISHED".equals(workshop.getStatus()) && savedIds(userId, List.of(workshopId)).isEmpty()) {
+            throw new ResourceNotFoundException("Workshop not found");
+        }
+        workshopRepository.saveForUser(userId, workshopId);
+    }
+
+    @Transactional
+    public void removeSavedWorkshop(Long userId, Long workshopId) {
+        workshopRepository.removeSavedForUser(userId, workshopId);
     }
 
     public WorkshopResponse getPublishedWorkshopById(Long id) {
@@ -178,7 +204,7 @@ public class WorkshopService {
             }
         }
 
-        return toResponse(workshop, userStatus, count);
+        return toResponse(workshop, userStatus, count, userId == null ? null : savedIds(userId, List.of(id)).contains(id));
     }
 
     @Transactional
@@ -224,6 +250,7 @@ public class WorkshopService {
 
         int oldTotalSlots = workshop.getTotalSlots();
         long occupied = registrationRepository.countByWorkshopIdAndStatusIn(id, List.of("PENDING", "SUCCESS"));
+        boolean hasWaitlist = waitlist.hasActive(id);
         if ("PUBLISHED".equals(workshop.getStatus())) {
             requireAvailableRoom(room.getId(), id, request.startTime(), request.endTime());
         }
@@ -242,10 +269,17 @@ public class WorkshopService {
         }
 
         // Price change validation: Cannot change price if there are already active or successful registrations
-        if (request.price() != null && !request.price().equals(workshop.getPrice())) {
+        long price = request.price() != null ? request.price() : 0L;
+        if (price != workshop.getPrice()) {
+            if (hasWaitlist) {
+                throw new ConflictException("Cannot update price while this workshop has an active waitlist");
+            }
             if (registrationRepository.existsByWorkshopIdAndStatusIn(id, List.of("SUCCESS", "PENDING"))) {
                 throw new ConflictException("Cannot update price because this workshop already has active or successful registrations");
             }
+        }
+        if (hasWaitlist && request.registrationStartTime().isAfter(LocalDateTime.now())) {
+            throw new ConflictException("Cannot postpone registration while the workshop has an active waitlist");
         }
 
         String speaker = (request.speaker() == null || request.speaker().isBlank()) ? "TBD" : request.speaker().trim();
@@ -257,12 +291,13 @@ public class WorkshopService {
         workshop.setSpeaker(speaker);
         workshop.setTotalSlots(request.totalSlots());
 
-        if (request.totalSlots() < occupied) {
-            throw new ConflictException("Cannot reduce total slots below active registrations");
+        long reserved = occupied + (hasWaitlist ? waitlist.heldSeats(id) : 0);
+        if (request.totalSlots() < reserved) {
+            throw new ConflictException("Cannot reduce total slots below active reservations");
         }
-        workshop.setRemainingSlots((int) (request.totalSlots() - occupied));
+        workshop.setRemainingSlots((int) (request.totalSlots() - reserved));
 
-        workshop.setPrice(request.price() != null ? request.price() : 0L);
+        workshop.setPrice(price);
         workshop.setStartTime(request.startTime());
         workshop.setEndTime(request.endTime());
         workshop.setRegistrationStartTime(request.registrationStartTime());
@@ -270,6 +305,9 @@ public class WorkshopService {
         // Note: status is NOT updated via this endpoint — managed by lifecycle
 
         Workshop saved = workshopRepository.save(workshop);
+        if (hasWaitlist) {
+            waitlist.rescheduleLocked(saved);
+        }
 
         return toResponse(saved);
     }
@@ -330,6 +368,7 @@ public class WorkshopService {
         // Step 1: Update status workshop → CANCELLED
         workshop.setStatus("CANCELLED");
         workshopRepository.save(workshop);
+        waitlist.close(id);
         log.info("Workshop {}: status set to CANCELLED.", id);
 
         List<NotificationRecipient> recipients = registrationRepository
@@ -523,6 +562,10 @@ public class WorkshopService {
     }
 
     private WorkshopResponse toResponse(Workshop w, String userRegistrationStatus, long successfulCount) {
+        return toResponse(w, userRegistrationStatus, successfulCount, null);
+    }
+
+    private WorkshopResponse toResponse(Workshop w, String userRegistrationStatus, long successfulCount, Boolean saved) {
         int remainingSlots = w.getRemainingSlots();
 
         return WorkshopResponse.builder()
@@ -545,7 +588,12 @@ public class WorkshopService {
                 .registrationStartTime(w.getRegistrationStartTime())
                 .registrationEndTime(w.getRegistrationEndTime())
                 .successfulCount(successfulCount)
+                .saved(saved)
                 .build();
+    }
+
+    private Set<Long> savedIds(Long userId, List<Long> ids) {
+        return userId == null || ids.isEmpty() ? Set.of() : Set.copyOf(workshopRepository.findSavedIds(userId, ids));
     }
 
     private Map<Long, String> getUserRegistrationStatuses(Long userId) {

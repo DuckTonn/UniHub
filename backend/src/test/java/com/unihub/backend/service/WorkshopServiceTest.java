@@ -51,6 +51,9 @@ class WorkshopServiceTest {
     private RoomRepository roomRepository;
 
 
+    @Mock
+    private WorkshopWaitlistService waitlist;
+
     @InjectMocks
     private WorkshopService workshopService;
 

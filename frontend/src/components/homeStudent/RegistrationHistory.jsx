@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import RegistrationCard from './RegistrationCard';
 
-export default function RegistrationHistory({ pending, history, now, onPay, onCancel, cancellingId, onViewTicket }) {
+export default function RegistrationHistory({ pending, history, now, onPay, onCancel, cancellingId, onViewTicket, showFollowup }) {
     if (!pending.length && !history.length) {
         return (
             <div className="student-notice">
@@ -26,7 +26,7 @@ export default function RegistrationHistory({ pending, history, now, onPay, onCa
                 {items.map((registration) => (
                     <RegistrationCard key={registration.registrationId} registration={registration} now={now}
                         needsAttention={needsAttention} onPay={onPay} onCancel={onCancel} onViewTicket={onViewTicket}
-                        cancelling={cancellingId === registration.workshopId} busy={cancellingId !== null} />
+                        cancelling={cancellingId === registration.workshopId} busy={cancellingId !== null} showFollowup={showFollowup} />
                 ))}
             </div>
         </section>

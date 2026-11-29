@@ -1,0 +1,65 @@
+.workshop-planning-nav,
+.upcoming-workshop-title,
+.upcoming-workshop-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.625rem;
+}
+
+.workshop-planning-nav .student-button,
+.upcoming-workshop-actions .student-button,
+.student-button.workshop-save {
+    min-height: 44px;
+}
+
+.workshop-planning-nav [aria-current='page'],
+.workshop-save[aria-pressed='true'] {
+    border-color: var(--ui-accent-strong, #4f36bd);
+    color: var(--ui-accent-strong, #4f36bd);
+    background: #f0ebff;
+}
+
+.upcoming-workshops {
+    display: grid;
+    gap: 0.75rem;
+    padding: 0;
+    list-style: none;
+}
+
+.upcoming-workshop {
+    display: grid;
+    gap: 0.5rem;
+    border: 1px solid var(--ui-border, #ddd6e7);
+    border-radius: 0.875rem;
+    padding: 1rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.upcoming-workshop-title {
+    justify-content: space-between;
+}
+
+.upcoming-workshop-title h2 {
+    font-size: 1.125rem;
+    font-weight: 700;
+}
+
+.workshop-planning-note {
+    margin-bottom: 0.875rem;
+}
+
+.workshop-waitlist-callout {
+    display: grid;
+    gap: 0.75rem;
+    padding: 0.875rem;
+    border: 1px solid var(--ui-border, #ddd6e7);
+    border-radius: 0.875rem;
+}
+
+@media (max-width: 420px) {
+    .upcoming-workshop-actions .student-button {
+        flex: 1 1 9rem;
+    }
+}

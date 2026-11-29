@@ -68,6 +68,9 @@ class RegistrationServiceTest {
     @Mock
     ApplicationEventPublisher eventPublisher;
 
+    @Mock
+    private WorkshopWaitlistService waitlist;
+
     @InjectMocks
     RegistrationService registrationService;
 

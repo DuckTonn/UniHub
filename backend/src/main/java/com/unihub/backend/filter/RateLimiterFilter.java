@@ -30,6 +30,7 @@ public class RateLimiterFilter extends OncePerRequestFilter {
     private static final int DEFAULT_WINDOW_SECONDS = 10;
     private static final int REGISTRATION_LIMIT = 5;
     private static final int REGISTRATION_WINDOW_SECONDS = 10;
+    private static final String CERTIFICATE_VERIFICATION = "/api/v1/certificates/verify/";
 
     /**
      * Endpoint patterns mapped to (limit, window_seconds).
@@ -82,7 +83,8 @@ public class RateLimiterFilter extends OncePerRequestFilter {
 
         String identifier = resolveIdentifier(request);
         boolean recovery = path.startsWith("/api/v1/auth/password-reset/");
-        String rateKey = RATELIMIT_PREFIX + (recovery ? "password-reset:" : "") + identifier;
+        String rateKey = RATELIMIT_PREFIX + (recovery ? "password-reset:"
+                : path.startsWith(CERTIFICATE_VERIFICATION) ? "certificate-verify:" : "") + identifier;
         long nowMs = System.currentTimeMillis();
         long windowStartMs = nowMs - (windowSeconds * 1000L);
 
@@ -131,6 +133,9 @@ public class RateLimiterFilter extends OncePerRequestFilter {
     private int[] resolveRule(String path) {
         if (path.startsWith("/api/v1/auth/password-reset/")) {
             return new int[]{8, 60};
+        }
+        if (path.startsWith(CERTIFICATE_VERIFICATION)) {
+            return new int[]{30, 60};
         }
         for (Map.Entry<String, int[]> entry : ENDPOINT_RULES.entrySet()) {
             if (path.startsWith(entry.getKey())) {

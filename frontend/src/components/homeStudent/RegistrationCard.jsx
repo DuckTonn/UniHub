@@ -1,8 +1,9 @@
+import { Link } from 'react-router-dom';
 import { formatDateTime, formatPrice } from '../../utils/workshopDisplay';
 import { isHoldExpired, isWorkshopEnded, registrationStatus } from '../../utils/registrationDisplay';
 
 export default function RegistrationCard({
-    registration, now, needsAttention = false, onViewTicket, onPay, onCancel, cancelling, busy,
+    registration, now, needsAttention = false, onViewTicket, onPay, onCancel, cancelling, busy, showFollowup,
 }) {
     const ended = isWorkshopEnded(registration, now);
     const expired = isHoldExpired(registration, now);
@@ -34,6 +35,11 @@ export default function RegistrationCard({
                 </div>
             )}
             {confirmed && !registration.qrCode && <p className="registration-note">QR code is being prepared. Check back later.</p>}
+            {showFollowup && confirmed && ended && (
+                <Link className="student-button" to={`/registration-history/${registration.registrationId}/followup`}>
+                    Feedback and certificate
+                </Link>
+            )}
             {pending && ended && <p className="registration-note">This workshop has ended. Verify the payment status before trying again.</p>}
             {pending && !ended && expired && <p className="registration-note">The payment window has passed. Unpaid seats are released automatically.</p>}
             {canManage && (

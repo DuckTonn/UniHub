@@ -52,6 +52,11 @@ public class SecurityConfig {
                         .requestMatchers("/api/test").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/admin/email-deliveries").hasRole("ADMIN")
                         .requestMatchers("/api/v1/auth/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/certificates/verify/*").permitAll()
+                        .requestMatchers("/api/v1/admin/workshops/*/feedback-summary",
+                                "/api/v1/admin/workshops/*/certificates/**").hasRole("ADMIN")
+                        .requestMatchers("/api/v1/me/registrations/*/feedback", "/api/v1/me/registrations/*/followup",
+                                "/api/v1/me/registrations/*/certificate").hasRole("STUDENT")
                         .requestMatchers("/api/v1/telegram/webhook").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/admin/payments/*/refunds").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, StripeWebhookController.PATH)
@@ -61,6 +66,7 @@ public class SecurityConfig {
                         .access((authentication, context) -> new AuthorizationDecision(!production &&
                                 "MOCK".equals(environment.getProperty("app.payment-gateway.provider"))))
                         .requestMatchers(HttpMethod.GET, "/api/v1/workshops").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/workshops/*/waitlist/me").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/v1/workshops/**").permitAll()
                         .requestMatchers(SWAGGER_WHITELIST).permitAll()
                         .anyRequest().authenticated())

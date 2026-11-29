@@ -3,12 +3,14 @@ import { Link, useSearchParams } from 'react-router-dom';
 import workshopService from '../services/workshopService';
 import workshopRegistrationService from '../services/workshopRegistrationService';
 import { useReadCache, useReadQuery } from '../context/readQueries';
+import { useAuth } from '../context/AuthContext';
 import DeferredContent from '../components/common/DeferredContent';
 import RegistrationHistory from '../components/homeStudent/RegistrationHistory';
 import PaginationControl from '../components/common/PaginationControl';
 import { isHoldExpired, isWorkshopEnded } from '../utils/registrationDisplay';
 import './studentExperience.css';
 import './workshopTickets.css';
+import './workshopPlanning.css';
 
 const PAGE_SIZE = 12;
 const EMPTY_PAGE = { content: [], page: 0, totalPages: 0, totalElements: 0 };
@@ -16,6 +18,7 @@ const PaymentModal = lazy(() => import('../components/workshops/PaymentModal'));
 const WorkshopTicketDialog = lazy(() => import('../components/workshops/WorkshopTicketDialog'));
 
 export default function RegistrationHistoryPage() {
+    const { user } = useAuth();
     const [page, setPage] = useState(0);
     const [searchParams] = useSearchParams();
     const checkoutReturn = searchParams.get('checkout');
@@ -75,13 +78,13 @@ export default function RegistrationHistoryPage() {
             setPaymentTarget(null);
             setActionError(response.checkoutStatus === 'EXPIRED' ? 'The seat hold has expired.'
                 : 'The payment is awaiting verification. Check your registration status here.');
-            cache.invalidate('registrations', 'workshops');
+            cache.invalidate('registrations', 'upcomingRegistrations', 'workshops');
             return;
         }
         if (!response?.success) throw new Error(response?.message || 'Payment failed');
         if (response.qrCode) setTicket({ title: paymentTarget.title, qrCode: response.qrCode });
         setPaymentTarget(null);
-        cache.invalidate('registrations', 'workshops', 'notifications');
+        cache.invalidate('registrations', 'upcomingRegistrations', 'workshops', 'notifications');
     };
 
     const cancel = async (registration) => {
@@ -95,7 +98,7 @@ export default function RegistrationHistoryPage() {
         setCancellingId(workshopId);
         try {
             await workshopRegistrationService.cancelRegistration(workshopId);
-            cache.invalidate('registrations', 'workshops', 'notifications');
+            cache.invalidate('registrations', 'upcomingRegistrations', 'workshops', 'notifications');
         } catch (err) {
             setActionError(err.response?.data?.message || err.message || 'Failed to cancel registration.');
         } finally {
@@ -113,6 +116,11 @@ export default function RegistrationHistoryPage() {
                 <Link className="student-button" to="/workshops">Browse workshops <span aria-hidden="true">→</span></Link>
             </header>
 
+            <nav className="workshop-planning-nav" aria-label="Registration views">
+                <Link className="student-button" to="/registration-history/upcoming">Upcoming</Link>
+                {user?.role === 'STUDENT' && <Link className="student-button" to="/registration-history/waitlist">Waitlist</Link>}
+                <Link className="student-button" aria-current="page" to="/registration-history">Booking history</Link>
+            </nav>
             <div className="student-section" aria-busy={loading}>
                 {['return', 'cancelled'].includes(checkoutReturn) && (
                     <div className="student-notice" role="status">
@@ -133,7 +141,7 @@ export default function RegistrationHistoryPage() {
                 ) : (
                     <>
                         <RegistrationHistory pending={pending} history={history} now={now} onPay={openPayment}
-                            onCancel={cancel} cancellingId={cancellingId} onViewTicket={setTicket} />
+                            onCancel={cancel} cancellingId={cancellingId} onViewTicket={setTicket} showFollowup={user?.role === 'STUDENT'} />
                         <div className="workshop-pagination">
                             <PaginationControl currentPage={result.page} totalPages={result.totalPages}
                                 totalElements={result.totalElements} pageSize={PAGE_SIZE} itemLabel="registrations"

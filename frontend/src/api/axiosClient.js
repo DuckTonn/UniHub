@@ -61,6 +61,8 @@ axiosClient.interceptors.response.use(
 
         const formattedError = handleApiError(error);
         const failure = new Error(formattedError);
+        failure.status = error.response?.status;
+        failure.code = error.response?.data?.code;
         const requestId = error.response?.headers?.['x-request-id'];
         if (typeof requestId === 'string' && /^[0-9a-f]{32}$/.test(requestId)) failure.requestId = requestId;
         return Promise.reject(failure);

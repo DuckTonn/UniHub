@@ -42,6 +42,8 @@ export const test = base.extend({
                 read: true, createdAt: '2026-06-14T08:00:00Z', channel: 'IN_APP', status: 'SUCCESS' },
         ];
         let interruptFirstRead = true;
+        let waitlistEntry = null;
+        let followup = null;
 
         await page.clock.setFixedTime(fixedTime);
         await page.route('**/api/v1/**', async (route) => {
@@ -66,6 +68,58 @@ export const test = base.extend({
                 return reply({ accessToken: 'e2e-access-token', refreshToken: 'e2e-refresh-token', userId: 5, role: 'STUDENT' });
             }
             if (method === 'GET' && path === '/auth/me') return reply(userProfile);
+            if (method === 'GET' && path === '/me/saved-workshops') return paginate(workshops.filter((item) => item.saved));
+            if (/^\/me\/saved-workshops\/\d+$/.test(path)) {
+                const workshop = workshops.find((item) => item.id === Number(path.split('/').at(-1)));
+                if (!workshop) return reply({ message: 'Workshop not found' }, 404);
+                if (calls.failSaveOnce) {
+                    calls.failSaveOnce = false;
+                    return reply({ message: 'Could not save yet. Try again.' }, 503);
+                }
+                workshop.saved = method === 'PUT';
+                return route.fulfill({ status: 204 });
+            }
+            if (method === 'GET' && path === '/me/registrations/upcoming') {
+                return paginate(registrations.filter((item) => item.status !== 'PENDING'));
+            }
+            if (method === 'GET' && path === '/me/workshop-waitlist') {
+                return paginate(waitlistEntry ? [waitlistEntry] : []);
+            }
+            if (method === 'GET' && path === '/me/registrations/3/followup' && followup) return reply(followup);
+            if (method === 'PUT' && path === '/me/registrations/3/feedback' && followup?.feedbackOpen) {
+                followup.feedback = request.postDataJSON();
+                return route.fulfill({ status: 204 });
+            }
+            if (method === 'GET' && path === '/me/registrations/3/certificate' && followup?.certificateStatus === 'VALID') {
+                return route.fulfill({ contentType: 'application/pdf', body: '%PDF-1.7\nFixture' });
+            }
+            if (path === '/workshops/3/waitlist/me') {
+                if (method === 'PUT') waitlistEntry ??= { id: 91, workshopId: 3, title: workshops[2].title, status: 'WAITING' };
+                if (method === 'DELETE' && waitlistEntry) waitlistEntry.status = 'LEFT';
+                return waitlistEntry && method !== 'DELETE' ? reply(waitlistEntry) : route.fulfill({ status: 204 });
+            }
+            if (method === 'POST' && path === '/workshops/3/waitlist/offers/91/accept') {
+                if (waitlistEntry?.status !== 'OFFERED') return reply({ message: 'This waitlist offer has expired' }, 409);
+                waitlistEntry.status = 'ACCEPTED';
+                const qrCode = 'QR-E2E-WAITLIST';
+                registrations.push(booking(workshops[2], {
+                    status: 'SUCCESS', qrCode, freeBookingCancellableUntil: times.registrationEndTime,
+                }));
+                return reply({ qrCode });
+            }
+            if (method === 'DELETE' && path === '/me/registrations/3/free-booking') {
+                const index = registrations.findIndex((item) => item.registrationId === 3);
+                if (index !== -1) registrations.splice(index, 1);
+                waitlistEntry.status = 'CANCELLED';
+                return route.fulfill({ status: 204 });
+            }
+            if (method === 'GET' && path === '/me/registrations/1/calendar.ics') {
+                return route.fulfill({ contentType: 'text/calendar', body: 'BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n' });
+            }
+            if (method === 'GET' && /^\/workshops\/\d+$/.test(path)) {
+                const workshop = workshops.find((item) => item.id === Number(path.split('/').at(-1)));
+                return workshop ? reply(workshop) : reply({ message: 'Workshop not found' }, 404);
+            }
             if (method === 'GET' && path === '/workshops') {
                 const keyword = url.searchParams.get('q')?.toLowerCase() ?? '';
                 const from = url.searchParams.get('from');
@@ -122,6 +176,21 @@ export const test = base.extend({
 
         calls.verifyHostedPayment = () => {
             Object.assign(registrations[0], { status: 'SUCCESS', qrCode: 'QR-E2E-HOSTED' });
+        };
+        calls.offerSeat = () => {
+            Object.assign(waitlistEntry, { status: 'OFFERED', offerExpiresAt: '2026-06-15T08:15:00Z' });
+        };
+        calls.prepareFollowup = () => {
+            registrations.push(booking(workshops[2], {
+                endTime: '2026-06-14T10:00:00Z', status: 'SUCCESS', qrCode: 'QR-E2E-FOLLOWUP',
+            }));
+            followup = {
+                workshopTitle: workshops[2].title, checkedIn: true, feedbackOpen: true, feedback: null, certificateStatus: 'VALID',
+            };
+        };
+        calls.prepareUpcoming = () => {
+            registrations.push(booking(workshops[0], { status: 'SUCCESS', qrCode: 'QR-E2E-UPCOMING', roomName: 'Innovation Lab' }));
+            registrations.push(booking(workshops[2], { status: 'CANCELLED', roomName: 'Studio B' }));
         };
         await provide(calls);
     },

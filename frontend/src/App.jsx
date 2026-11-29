@@ -18,6 +18,11 @@ import NotificationsPage from './pages/NotificationsPage';
 
 const RegisterPage = lazy(() => import('./pages/RegisterPage'));
 const ProfilePage = lazy(() => import('./pages/ProfilePage'));
+const UpcomingRegistrationsPage = lazy(() => import('./pages/UpcomingRegistrationsPage'));
+const WorkshopWaitlistPage = lazy(() => import('./pages/WorkshopWaitlistPage'));
+const WorkshopFollowupPage = lazy(() => import('./pages/WorkshopFollowupPage'));
+const CertificateVerificationPage = lazy(() => import('./pages/CertificateVerificationPage'));
+const AdminWorkshopFollowupPage = lazy(() => import('./pages/AdminWorkshopFollowupPage'));
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 const StatisticsPage = lazy(() => import('./pages/StatisticsPage'));
 const RoomsPage = lazy(() => import('./pages/RoomsPage'));
@@ -78,6 +83,7 @@ const App = () => {
                     <Route element={<AuthLayout />}>
                         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
                         <Route path="/reset-password" element={<ResetPasswordPage />} />
+                        <Route path="/certificates/verify/:code" element={<CertificateVerificationPage />} />
                     </Route>
                     <Route element={<GuestRoute />}>
                         <Route element={<AuthLayout />}>
@@ -100,7 +106,13 @@ const App = () => {
                                 <Route path="/profile" element={<ProfilePage />} />
                                 <Route path="/workshops" element={<WorkshopListPage />} />
                                 <Route path="/registration-history" element={<RegistrationHistoryPage />} />
+                                <Route path="/registration-history/upcoming" element={<UpcomingRegistrationsPage />} />
                                 <Route path="/notifications" element={<NotificationsPage />} />
+                            </Route>
+
+                            <Route element={<ProtectedRoute allowedRoles={['STUDENT']} />}>
+                                <Route path="/registration-history/waitlist" element={<WorkshopWaitlistPage />} />
+                                <Route path="/registration-history/:registrationId/followup" element={<WorkshopFollowupPage />} />
                             </Route>
 
                             {/* Admin-only routes */}
@@ -110,6 +122,7 @@ const App = () => {
                                 <Route path="/admin/rooms" element={<RoomsPage />} />
                                 <Route path="/admin/payments" element={<AdminPaymentsPage />} />
                                 <Route path="/admin/email" element={<AdminEmailPage />} />
+                                <Route path="/admin/workshops/:workshopId/followup" element={<AdminWorkshopFollowupPage />} />
                             </Route>
 
                             <Route element={<ProtectedRoute allowedRoles={['STAFF']} />}>

@@ -55,6 +55,42 @@ test('registers for a free workshop and reopens its check-in QR', async ({ page,
     await expect(opener).toBeFocused();
 });
 
+test('saves a workshop after retry and can remove it from the saved view', async ({ page, studentApi }) => {
+    studentApi.failSaveOnce = true;
+    await signInTo(page, '/workshops');
+    const save = page.getByRole('button', { name: 'Save workshop Design Thinking Studio' });
+    await save.click();
+    await expect(page.getByRole('alert')).toContainText('Could not save yet');
+    await expect(save).toHaveAttribute('aria-pressed', 'false');
+    await save.click();
+    await expect(save).toHaveAttribute('aria-pressed', 'true');
+    await page.getByRole('link', { name: 'Saved workshops' }).click();
+    await page.reload();
+    await expect(page.getByRole('heading', { name: 'Design Thinking Studio' })).toBeVisible();
+    await expect(page.getByText('8 seats left', { exact: true })).toBeVisible();
+    await save.click();
+    await expect(page.getByText('Save a workshop from the catalog to find it here.')).toBeVisible();
+});
+
+test('opens an upcoming ticket and downloads its calendar while cancelled tickets stay hidden', async ({ page, studentApi }) => {
+    studentApi.prepareUpcoming();
+    await signInTo(page, '/registration-history');
+    await page.getByRole('link', { name: 'Upcoming' }).click();
+    await expect(page.getByRole('heading', { name: 'Upcoming workshops' })).toBeVisible();
+    const confirmed = page.getByRole('listitem').filter({ hasText: 'Design Thinking Studio' });
+    await expect(confirmed.getByText('Innovation Lab')).toBeVisible();
+    await confirmed.getByRole('button', { name: 'Show QR code for Design Thinking Studio' }).click();
+    await expect(page.getByRole('img', { name: 'Workshop check-in QR code' })).toBeVisible();
+    await page.getByRole('button', { name: 'Done' }).click();
+    const downloading = page.waitForEvent('download');
+    await confirmed.getByRole('button', { name: 'Download .ics' }).click();
+    expect((await downloading).suggestedFilename()).toBe('unihub-workshop-1.ics');
+    const cancelled = page.getByRole('listitem').filter({ hasText: 'Research Methods' });
+    await expect(cancelled.getByText('Cancelled', { exact: true })).toBeVisible();
+    await expect(cancelled.getByRole('button')).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize().width);
+});
+
 test('completes a pending demo payment with its original booking key', async ({ page, studentApi }) => {
     await signInTo(page, '/registration-history');
     const pending = page.getByRole('region', { name: 'Awaiting payment' });
@@ -67,6 +103,49 @@ test('completes a pending demo payment with its original booking key', async ({ 
     await ticket.getByRole('button', { name: 'Done' }).click();
     await expect(page.getByRole('region', { name: 'Booking history' }).getByText('Confirmed', { exact: true })).toBeVisible();
     await expect(pending).toBeHidden();
+});
+
+test('joins a full workshop waitlist, accepts an offer, and cancels the free booking', async ({ page, studentApi }) => {
+    await signInTo(page, '/workshops');
+    await page.getByRole('button', { name: 'View details for Research Methods' }).click();
+    const detail = page.getByRole('dialog', { name: 'Research Methods' });
+    await detail.getByRole('button', { name: 'Join waitlist' }).click();
+    await expect(detail.getByText('You’re on the waitlist.', { exact: false })).toBeVisible();
+    await detail.getByRole('link', { name: 'My waitlist' }).click();
+    await expect(page.getByText('Waiting for a seat')).toBeVisible();
+
+    studentApi.offerSeat();
+    await page.getByRole('button', { name: 'Refresh offers' }).click();
+    await expect(page.getByText('Seat reserved')).toBeVisible();
+    await expect(page.locator('time')).toHaveAttribute('datetime', '2026-06-15T08:15:00Z');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize().width);
+    await page.getByRole('button', { name: 'Accept seat' }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'Seat confirmed' })).toBeVisible();
+    await page.getByRole('link', { name: 'Open my tickets' }).click();
+    await page.getByRole('button', { name: 'Show QR code for Research Methods' }).click();
+    await expect(page.getByRole('img', { name: 'Workshop check-in QR code' })).toBeVisible();
+    await page.getByRole('button', { name: 'Done' }).click();
+    await page.getByRole('button', { name: 'Cancel booking' }).click();
+    await page.getByRole('button', { name: 'Confirm cancellation' }).click();
+    await expect(page.getByText('You have no confirmed workshops coming up.')).toBeVisible();
+});
+
+test('saves workshop feedback from booking history and downloads the attendance certificate', async ({ page, studentApi }) => {
+    studentApi.prepareFollowup();
+    await signInTo(page, '/registration-history');
+    await page.getByRole('link', { name: 'Feedback and certificate' }).click();
+    const feedback = page.getByRole('region', { name: 'Workshop feedback' });
+    await feedback.getByLabel('How satisfied were you?').selectOption('5');
+    await feedback.getByLabel('How useful was the content?').selectOption('4');
+    await feedback.getByLabel('Comments (optional)').fill('Cảm ơn!');
+    await feedback.getByRole('button', { name: 'Save feedback' }).click();
+    await expect(feedback.getByRole('status')).toHaveText('Feedback saved.');
+    await page.reload();
+    await expect(feedback.getByLabel('Comments (optional)')).toHaveValue('Cảm ơn!');
+    const download = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Download certificate (PDF)' }).click();
+    expect((await download).suggestedFilename()).toBe('unihub-certificate-3.pdf');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize().width);
 });
 
 test('opens hosted sandbox checkout and waits for the server to release the QR', async ({ page, studentApi }) => {

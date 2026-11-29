@@ -23,6 +23,19 @@ const workshopService = {
     return response;
   },
 
+  getSaved: (page, size) => axiosClient.get('/me/saved-workshops', { params: { page, size } }),
+  setSaved: (workshopId, saved) => axiosClient.request({
+    url: `/me/saved-workshops/${workshopId}`, method: saved ? 'PUT' : 'DELETE',
+  }),
+  getUpcoming: (page, size) => axiosClient.get('/me/registrations/upcoming', { params: { page, size } }),
+  getCalendar: (id) => axiosClient.get(`/me/registrations/${id}/calendar.ics`, { responseType: 'blob' }),
+  getWaitlist: (page, size) => axiosClient.get('/me/workshop-waitlist', { params: { page, size } }),
+  getWaitlistEntry: (id) => axiosClient.get(`${WORKSHOP_API}/${id}/waitlist/me`),
+  joinWaitlist: (id) => axiosClient.put(`${WORKSHOP_API}/${id}/waitlist/me`),
+  leaveWaitlist: (id) => axiosClient.delete(`${WORKSHOP_API}/${id}/waitlist/me`),
+  acceptWaitlistOffer: (id, offerId) => axiosClient.post(`${WORKSHOP_API}/${id}/waitlist/offers/${offerId}/accept`),
+  withdrawFreeRegistration: (id) => axiosClient.delete(`/me/registrations/${id}/free-booking`),
+
   /**
    * Get paginated registrations for the current user.
    * Returns { content, page, size, totalElements, totalPages, last }
