@@ -77,7 +77,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(SeatUnavailableException.class)
     public ResponseEntity<ErrorResponse> handleSeatUnavailableException(SeatUnavailableException ex) {
-        return buildErrorResponse(HttpStatus.CONFLICT, ex.getMessage());
+        return buildErrorResponse(HttpStatus.CONFLICT, ex.getMessage(), "SEAT_UNAVAILABLE");
     }
 
     @ExceptionHandler(RateLimitExceededException.class)
@@ -128,11 +128,16 @@ public class GlobalExceptionHandler {
     }
 
     private ResponseEntity<ErrorResponse> buildErrorResponse(HttpStatus status, String message) {
+        return buildErrorResponse(status, message, null);
+    }
+
+    private ResponseEntity<ErrorResponse> buildErrorResponse(HttpStatus status, String message, String code) {
         ErrorResponse payload = ErrorResponse.builder()
                 .timestamp(Instant.now())
                 .status(status.value())
                 .error(status.getReasonPhrase())
                 .message(message)
+                .code(code)
                 .build();
 
         return ResponseEntity.status(status).body(payload);

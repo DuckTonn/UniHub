@@ -105,6 +105,31 @@ test('completes a pending demo payment with its original booking key', async ({ 
     await expect(pending).toBeHidden();
 });
 
+test('joins a full workshop waitlist, accepts an offer, and cancels the free booking', async ({ page, studentApi }) => {
+    await signInTo(page, '/workshops');
+    await page.getByRole('button', { name: 'View details for Research Methods' }).click();
+    const detail = page.getByRole('dialog', { name: 'Research Methods' });
+    await detail.getByRole('button', { name: 'Join waitlist' }).click();
+    await expect(detail.getByText('You’re on the waitlist.', { exact: false })).toBeVisible();
+    await detail.getByRole('link', { name: 'My waitlist' }).click();
+    await expect(page.getByText('Waiting for a seat')).toBeVisible();
+
+    studentApi.offerSeat();
+    await page.getByRole('button', { name: 'Refresh offers' }).click();
+    await expect(page.getByText('Seat reserved')).toBeVisible();
+    await expect(page.locator('time')).toHaveAttribute('datetime', '2026-06-15T08:15:00Z');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize().width);
+    await page.getByRole('button', { name: 'Accept seat' }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'Seat confirmed' })).toBeVisible();
+    await page.getByRole('link', { name: 'Open my tickets' }).click();
+    await page.getByRole('button', { name: 'Show QR code for Research Methods' }).click();
+    await expect(page.getByRole('img', { name: 'Workshop check-in QR code' })).toBeVisible();
+    await page.getByRole('button', { name: 'Done' }).click();
+    await page.getByRole('button', { name: 'Cancel booking' }).click();
+    await page.getByRole('button', { name: 'Confirm cancellation' }).click();
+    await expect(page.getByText('You have no confirmed workshops coming up.')).toBeVisible();
+});
+
 test('opens hosted sandbox checkout and waits for the server to release the QR', async ({ page, studentApi }) => {
     studentApi.hostedCheckout = true;
     await page.route('https://checkout.stripe.com/**', (route) => route.fulfill({

@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import workshopService from '../services/workshopService';
 import workshopRegistrationService from '../services/workshopRegistrationService';
 import { useReadCache, useReadQuery } from '../context/readQueries';
+import { useAuth } from '../context/AuthContext';
 import DeferredContent from '../components/common/DeferredContent';
 import RegistrationHistory from '../components/homeStudent/RegistrationHistory';
 import PaginationControl from '../components/common/PaginationControl';
@@ -17,6 +18,7 @@ const PaymentModal = lazy(() => import('../components/workshops/PaymentModal'));
 const WorkshopTicketDialog = lazy(() => import('../components/workshops/WorkshopTicketDialog'));
 
 export default function RegistrationHistoryPage() {
+    const { user } = useAuth();
     const [page, setPage] = useState(0);
     const [searchParams] = useSearchParams();
     const checkoutReturn = searchParams.get('checkout');
@@ -116,6 +118,7 @@ export default function RegistrationHistoryPage() {
 
             <nav className="workshop-planning-nav" aria-label="Registration views">
                 <Link className="student-button" to="/registration-history/upcoming">Upcoming</Link>
+                {user?.role === 'STUDENT' && <Link className="student-button" to="/registration-history/waitlist">Waitlist</Link>}
                 <Link className="student-button" aria-current="page" to="/registration-history">Booking history</Link>
             </nav>
             <div className="student-section" aria-busy={loading}>

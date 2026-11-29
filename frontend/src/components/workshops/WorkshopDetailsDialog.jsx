@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { formatDateTime, formatDescription, formatPrice } from '../../utils/workshopDisplay';
 import { registrationStatus } from '../../utils/registrationDisplay';
 
-export default function WorkshopDetailsDialog({ workshop, registerLabel, canRegister, busy, error, onRegister, onClose, saveAction }) {
+export default function WorkshopDetailsDialog({ workshop, registerLabel, canRegister, busy, error, onRegister, onClose, saveAction, waitlistAction }) {
     const dialogRef = useRef(null);
     const titleId = useId();
     const mapId = useId();
@@ -80,6 +80,7 @@ export default function WorkshopDetailsDialog({ workshop, registerLabel, canRegi
                         ) : <p>No seat map is available for this room.</p>}
                     </section>
                     {error && <p role="alert" className="student-notice student-notice--error">{error}</p>}
+                    {waitlistAction}
                 </div>
                 <div className="workshop-detail-actions">
                     {saveAction}
