@@ -66,6 +66,27 @@ export const test = base.extend({
                 return reply({ accessToken: 'e2e-access-token', refreshToken: 'e2e-refresh-token', userId: 5, role: 'STUDENT' });
             }
             if (method === 'GET' && path === '/auth/me') return reply(userProfile);
+            if (method === 'GET' && path === '/me/saved-workshops') return paginate(workshops.filter((item) => item.saved));
+            if (/^\/me\/saved-workshops\/\d+$/.test(path)) {
+                const workshop = workshops.find((item) => item.id === Number(path.split('/').at(-1)));
+                if (!workshop) return reply({ message: 'Workshop not found' }, 404);
+                if (calls.failSaveOnce) {
+                    calls.failSaveOnce = false;
+                    return reply({ message: 'Could not save yet. Try again.' }, 503);
+                }
+                workshop.saved = method === 'PUT';
+                return route.fulfill({ status: 204 });
+            }
+            if (method === 'GET' && path === '/me/registrations/upcoming') {
+                return paginate(registrations.filter((item) => item.status !== 'PENDING'));
+            }
+            if (method === 'GET' && path === '/me/registrations/1/calendar.ics') {
+                return route.fulfill({ contentType: 'text/calendar', body: 'BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n' });
+            }
+            if (method === 'GET' && /^\/workshops\/\d+$/.test(path)) {
+                const workshop = workshops.find((item) => item.id === Number(path.split('/').at(-1)));
+                return workshop ? reply(workshop) : reply({ message: 'Workshop not found' }, 404);
+            }
             if (method === 'GET' && path === '/workshops') {
                 const keyword = url.searchParams.get('q')?.toLowerCase() ?? '';
                 const from = url.searchParams.get('from');
@@ -122,6 +143,10 @@ export const test = base.extend({
 
         calls.verifyHostedPayment = () => {
             Object.assign(registrations[0], { status: 'SUCCESS', qrCode: 'QR-E2E-HOSTED' });
+        };
+        calls.prepareUpcoming = () => {
+            registrations.push(booking(workshops[0], { status: 'SUCCESS', qrCode: 'QR-E2E-UPCOMING', roomName: 'Innovation Lab' }));
+            registrations.push(booking(workshops[2], { status: 'CANCELLED', roomName: 'Studio B' }));
         };
         await provide(calls);
     },

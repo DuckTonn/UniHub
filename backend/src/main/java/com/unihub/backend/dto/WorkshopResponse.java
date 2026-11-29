@@ -66,4 +66,7 @@ public class WorkshopResponse {
 
     @Schema(description = "Number of students successfully registered", example = "25")
     private Long successfulCount;
+
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    private Boolean saved;
 }

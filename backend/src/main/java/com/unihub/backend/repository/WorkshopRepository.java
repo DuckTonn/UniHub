@@ -18,6 +18,30 @@ import java.util.Optional;
 @Repository
 public interface WorkshopRepository extends JpaRepository<Workshop, Long> {
 
+    @Query("select s.workshopId from SavedWorkshop s where s.userId = :userId and s.workshopId in :ids")
+    List<Long> findSavedIds(Long userId, List<Long> ids);
+
+    @Query(value = """
+            select w from Workshop w join fetch w.room join SavedWorkshop s on s.workshopId = w.id
+            where s.userId = :userId and w.status in ('PUBLISHED', 'CANCELLED', 'COMPLETED')
+            order by s.savedAt desc, s.id desc
+            """, countQuery = """
+            select count(w) from Workshop w join SavedWorkshop s on s.workshopId = w.id
+            where s.userId = :userId and w.status in ('PUBLISHED', 'CANCELLED', 'COMPLETED')
+            """)
+    Page<Workshop> findSavedWorkshops(Long userId, Pageable pageable);
+
+    @Modifying
+    @Query(value = """
+            INSERT INTO saved_workshops (user_id, workshop_id) VALUES (:userId, :workshopId)
+            ON CONFLICT (user_id, workshop_id) DO NOTHING
+            """, nativeQuery = true)
+    void saveForUser(Long userId, Long workshopId);
+
+    @Modifying
+    @Query("delete from SavedWorkshop s where s.userId = :userId and s.workshopId = :workshopId")
+    void removeSavedForUser(Long userId, Long workshopId);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select w from Workshop w where w.id = :id")
     Optional<Workshop> findByIdForUpdate(@Param("id") Long id);

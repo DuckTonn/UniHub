@@ -23,6 +23,13 @@ const workshopService = {
     return response;
   },
 
+  getSaved: (page, size) => axiosClient.get('/me/saved-workshops', { params: { page, size } }),
+  setSaved: (workshopId, saved) => axiosClient.request({
+    url: `/me/saved-workshops/${workshopId}`, method: saved ? 'PUT' : 'DELETE',
+  }),
+  getUpcoming: (page, size) => axiosClient.get('/me/registrations/upcoming', { params: { page, size } }),
+  getCalendar: (id) => axiosClient.get(`/me/registrations/${id}/calendar.ics`, { responseType: 'blob' }),
+
   /**
    * Get paginated registrations for the current user.
    * Returns { content, page, size, totalElements, totalPages, last }

@@ -55,6 +55,42 @@ test('registers for a free workshop and reopens its check-in QR', async ({ page,
     await expect(opener).toBeFocused();
 });
 
+test('saves a workshop after retry and can remove it from the saved view', async ({ page, studentApi }) => {
+    studentApi.failSaveOnce = true;
+    await signInTo(page, '/workshops');
+    const save = page.getByRole('button', { name: 'Save workshop Design Thinking Studio' });
+    await save.click();
+    await expect(page.getByRole('alert')).toContainText('Could not save yet');
+    await expect(save).toHaveAttribute('aria-pressed', 'false');
+    await save.click();
+    await expect(save).toHaveAttribute('aria-pressed', 'true');
+    await page.getByRole('link', { name: 'Saved workshops' }).click();
+    await page.reload();
+    await expect(page.getByRole('heading', { name: 'Design Thinking Studio' })).toBeVisible();
+    await expect(page.getByText('8 seats left', { exact: true })).toBeVisible();
+    await save.click();
+    await expect(page.getByText('Save a workshop from the catalog to find it here.')).toBeVisible();
+});
+
+test('opens an upcoming ticket and downloads its calendar while cancelled tickets stay hidden', async ({ page, studentApi }) => {
+    studentApi.prepareUpcoming();
+    await signInTo(page, '/registration-history');
+    await page.getByRole('link', { name: 'Upcoming' }).click();
+    await expect(page.getByRole('heading', { name: 'Upcoming workshops' })).toBeVisible();
+    const confirmed = page.getByRole('listitem').filter({ hasText: 'Design Thinking Studio' });
+    await expect(confirmed.getByText('Innovation Lab')).toBeVisible();
+    await confirmed.getByRole('button', { name: 'Show QR code for Design Thinking Studio' }).click();
+    await expect(page.getByRole('img', { name: 'Workshop check-in QR code' })).toBeVisible();
+    await page.getByRole('button', { name: 'Done' }).click();
+    const downloading = page.waitForEvent('download');
+    await confirmed.getByRole('button', { name: 'Download .ics' }).click();
+    expect((await downloading).suggestedFilename()).toBe('unihub-workshop-1.ics');
+    const cancelled = page.getByRole('listitem').filter({ hasText: 'Research Methods' });
+    await expect(cancelled.getByText('Cancelled', { exact: true })).toBeVisible();
+    await expect(cancelled.getByRole('button')).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize().width);
+});
+
 test('completes a pending demo payment with its original booking key', async ({ page, studentApi }) => {
     await signInTo(page, '/registration-history');
     const pending = page.getByRole('region', { name: 'Awaiting payment' });
