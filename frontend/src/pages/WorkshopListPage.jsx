@@ -12,6 +12,7 @@ import { isRegistrationClosed } from '../utils/workshopDisplay';
 import './studentExperience.css';
 import './workshopTickets.css';
 import './discovery.css';
+import './workshopPlanning.css';
 
 const PaymentModal = lazy(() => import('../components/workshops/PaymentModal'));
 const WorkshopTicketDialog = lazy(() => import('../components/workshops/WorkshopTicketDialog'));
@@ -46,35 +47,75 @@ const EMPTY_PAGE = { content: [], totalPages: 0, totalElements: 0 };
 const WorkshopListPage = () => {
     const location = useLocation();
     const navigate = useNavigate();
-    const requestedWorkshopId = location.state?.workshopId;
     const [searchParams, setSearchParams] = useSearchParams();
+    const linkedId = searchParams.get('workshop');
+    const requestedWorkshopId = /^[1-9]\d{0,17}$/.test(linkedId ?? '') ? linkedId : null;
+    const savedView = searchParams.get('view') === 'saved';
     const filters = useMemo(() => Object.fromEntries(FILTER_NAMES.map((name) => [name, searchParams.get(name) || ''])), [searchParams]);
     const requestedPage = Number(searchParams.get('page') || 0);
-    const page = Number.isInteger(requestedPage) && requestedPage >= 0 && requestedPage <= Math.floor(2_147_483_647 / PAGE_SIZE)
+    const page = Number.isInteger(requestedPage) && requestedPage >= 0 && requestedPage <= (savedView ? 1_000_000 : Math.floor(2_147_483_647 / PAGE_SIZE))
         ? requestedPage : 0;
     const cache = useReadCache();
     const query = useMemo(() => Object.fromEntries(Object.entries(filters).filter(([, value]) => value !== '')), [filters]);
-    const read = useCallback(() => workshopService.getAll(page, PAGE_SIZE, query), [page, query]);
-    const { data, loading, error: loadError, retry } = useReadQuery('workshops', [page, PAGE_SIZE, query], read);
+    const read = useCallback(() => savedView ? workshopService.getSaved(page, PAGE_SIZE)
+        : workshopService.getAll(page, PAGE_SIZE, query), [page, query, savedView]);
+    const { data, loading, error: loadError, retry } = useReadQuery(savedView ? 'savedWorkshops' : 'workshops', [page, PAGE_SIZE, query], read);
+    const readDetail = useCallback(() => requestedWorkshopId ? workshopService.getById(requestedWorkshopId) : null, [requestedWorkshopId]);
+    const { data: linkedWorkshop, error: linkedError } = useReadQuery('workshopDetail', [requestedWorkshopId], readDetail);
     const { content: workshops, totalPages, totalElements } = data ?? EMPTY_PAGE;
     const error = loadError && (loadError.message || 'We couldn’t load workshops.');
     const [selection, setSelection] = useState(null);
     const selectedWorkshop = selection?.locationKey === location.key
         ? selection.workshop
-        : data?.content?.find((item) => item.id === requestedWorkshopId);
+        : linkedWorkshop ?? data?.content?.find((item) => item.id === location.state?.workshopId);
     const handleSelectWorkshop = (workshop) => {
         setRegistrationError('');
+        setSaveError('');
         setSelection({ locationKey: location.key, workshop });
     };
 
-    const handleCloseWorkshop = () => setSelection({ locationKey: location.key, workshop: null });
+    const handleCloseWorkshop = () => {
+        setSelection({ locationKey: location.key, workshop: null });
+        if (requestedWorkshopId) setSearchParams((current) => {
+            const next = new URLSearchParams(current);
+            next.delete('workshop');
+            return next;
+        }, { replace: true });
+    };
     const [isRegistering, setIsRegistering] = useState(false);
     const [showPaymentModal, setShowPaymentModal] = useState(false);
     const [showSuccessModal, setShowSuccessModal] = useState(false);
     const [registrationData, setRegistrationData] = useState(null);
     const [registrationError, setRegistrationError] = useState('');
+    const [savingId, setSavingId] = useState(null);
+    const [saveError, setSaveError] = useState('');
 
-    const reload = () => cache.invalidate('workshops', 'registrations', 'notifications');
+    async function toggleSaved(workshop) {
+        setSavingId(workshop.id);
+        setSaveError('');
+        try {
+            await workshopService.setSaved(workshop.id, !workshop.saved);
+            if (selectedWorkshop?.id === workshop.id) {
+                setSelection({ locationKey: location.key, workshop: { ...selectedWorkshop, saved: !workshop.saved } });
+            }
+            if (savedView && page > 0 && workshops.length === 1 && workshop.saved) handlePageChange(page - 1);
+            cache.invalidate('workshops', 'savedWorkshops', 'workshopDetail');
+        } catch (failure) {
+            setSaveError(failure.message || 'Couldn’t update your saved workshops.');
+        } finally {
+            setSavingId(null);
+        }
+    }
+
+    function saveAction(workshop) {
+        return <button type="button" className="student-button workshop-save"
+            aria-label={`Save workshop ${workshop.title}`} aria-pressed={Boolean(workshop.saved)}
+            disabled={savingId !== null} onClick={() => void toggleSaved(workshop)}>
+            {savingId === workshop.id ? 'Saving…' : workshop.saved ? 'Saved' : 'Save'}
+        </button>;
+    }
+
+    const reload = () => cache.invalidate('workshops', 'savedWorkshops', 'registrations', 'upcomingRegistrations', 'workshopDetail', 'notifications');
 
     const handleRegister = async () => {
         if (!selectedWorkshop) return;
@@ -180,14 +221,20 @@ const WorkshopListPage = () => {
                 </Link>
             </header>
 
+            <nav className="workshop-planning-nav" aria-label="Workshop views">
+                <Link className="student-button" aria-current={!savedView ? 'page' : undefined} to="/workshops">Browse all</Link>
+                <Link className="student-button" aria-current={savedView ? 'page' : undefined} to="/workshops?view=saved">Saved workshops</Link>
+            </nav>
+            {saveError && <p className="student-notice student-notice--error" role="alert">{saveError}</p>}
+            {requestedWorkshopId && linkedError && <p className="student-notice" role="status">This workshop is no longer available.</p>}
             <section className="student-section" aria-labelledby="catalog-results" aria-busy={loading}>
                 <div className="student-section-heading">
-                    <h2 id="catalog-results">Workshop catalog</h2>
+                    <h2 id="catalog-results">{savedView ? 'Saved workshops' : 'Workshop catalog'}</h2>
                     {!loading && !error && (
                         <p>{totalElements} {totalElements === 1 ? 'workshop' : 'workshops'}</p>
                     )}
                 </div>
-                <WorkshopFilters key={JSON.stringify(filters)} filters={filters} onApply={applyFilters} onReset={() => setSearchParams({})} />
+                {!savedView && <WorkshopFilters key={JSON.stringify(filters)} filters={filters} onApply={applyFilters} onReset={() => setSearchParams({})} />}
                 {error && (
                     <div className="student-notice student-notice--error" role="alert">
                         <p>{error}</p>
@@ -204,11 +251,12 @@ const WorkshopListPage = () => {
                                 workshop={workshop}
                                 index={index}
                                 onOpen={handleSelectWorkshop}
+                                saveAction={saveAction(workshop)}
                             />
                         ))}
                     </div>
                 ) : !error && (
-                    <p className="student-notice">No workshops match these filters.</p>
+                    <p className="student-notice">{savedView ? 'Save a workshop from the catalog to find it here.' : 'No workshops match these filters.'}</p>
                 )}
 
                 <div className="workshop-pagination">
@@ -231,7 +279,8 @@ const WorkshopListPage = () => {
                         canRegister={selectedWorkshop.remainingSlots !== 0 && !isRegistering
                             && isRegistrationOpen(selectedWorkshop) && !selectedWorkshop.userRegistrationStatus}
                         busy={isRegistering}
-                        error={registrationError}
+                        error={registrationError || saveError}
+                        saveAction={saveAction(selectedWorkshop)}
                         onRegister={handleRegister}
                         onClose={handleCloseWorkshop}
                     />

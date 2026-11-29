@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { formatDateTime, formatDescription, formatPrice } from '../../utils/workshopDisplay';
 import { registrationStatus } from '../../utils/registrationDisplay';
 
-export default function WorkshopDetailsDialog({ workshop, registerLabel, canRegister, busy, error, onRegister, onClose }) {
+export default function WorkshopDetailsDialog({ workshop, registerLabel, canRegister, busy, error, onRegister, onClose, saveAction }) {
     const dialogRef = useRef(null);
     const titleId = useId();
     const mapId = useId();
@@ -82,6 +82,7 @@ export default function WorkshopDetailsDialog({ workshop, registerLabel, canRegi
                     {error && <p role="alert" className="student-notice student-notice--error">{error}</p>}
                 </div>
                 <div className="workshop-detail-actions">
+                    {saveAction}
                     <button type="button" className="student-button" onClick={close} disabled={busy}>Close</button>
                     {canOpenTicket ? (
                         <Link className="student-button student-button--primary" to="/registration-history">

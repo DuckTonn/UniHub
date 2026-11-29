@@ -34,6 +34,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Service
@@ -122,21 +123,25 @@ public class WorkshopService {
     }
 
     public PageResponse<WorkshopResponse> getPublishedWorkshops(Long userId, int page, int size, WorkshopFilters filters) {
-        Map<Long, String> userRegistrationStatuses = getUserRegistrationStatuses(userId);
-
         PageRequest paging = PageRequest.of(page, size);
         Page<Workshop> workshopPage = filters.isEmpty() ? workshopRepository.findAllPublishedWithRoom(paging)
                 : workshopRepository.searchPublishedWithRoom(filters.q(),
                         filters.from() == null, filters.from() == null ? null : filters.from().atStartOfDay(),
                         filters.to() == null, filters.to() == null ? null : filters.to().plusDays(1).atStartOfDay(),
                         filters.fee() == null ? "" : filters.fee().name(), filters.seatsAvailable(), paging);
+        return workshopPage(workshopPage, userId);
+    }
 
+    private PageResponse<WorkshopResponse> workshopPage(Page<Workshop> workshopPage, Long userId) {
+        Map<Long, String> userRegistrationStatuses = getUserRegistrationStatuses(userId);
         List<Long> workshopIds = workshopPage.getContent().stream().map(Workshop::getId).toList();
         Map<Long, Long> successfulCounts = getSuccessfulCountsForWorkshops(workshopIds);
+        Set<Long> savedIds = savedIds(userId, workshopIds);
 
         List<WorkshopResponse> content = workshopPage.getContent()
                 .stream()
-                .map(w -> toResponse(w, userRegistrationStatuses.get(w.getId()), successfulCounts.getOrDefault(w.getId(), 0L)))
+                .map(w -> toResponse(w, userRegistrationStatuses.get(w.getId()), successfulCounts.getOrDefault(w.getId(), 0L),
+                        userId == null ? null : savedIds.contains(w.getId())))
                 .toList();
 
         return PageResponse.<WorkshopResponse>builder()
@@ -152,6 +157,26 @@ public class WorkshopService {
     public WorkshopResponse getWorkshopById(Long id) {
         Workshop workshop = findWorkshopWithRoomOrThrow(id);
         return toResponse(workshop);
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<WorkshopResponse> getSavedWorkshops(Long userId, int page, int size) {
+        return workshopPage(workshopRepository.findSavedWorkshops(userId, PageRequest.of(page, size)), userId);
+    }
+
+    @Transactional
+    public void saveWorkshop(Long userId, Long workshopId) {
+        Workshop workshop = workshopRepository.findByIdForUpdate(workshopId)
+                .orElseThrow(() -> new ResourceNotFoundException("Workshop not found"));
+        if (!"PUBLISHED".equals(workshop.getStatus()) && savedIds(userId, List.of(workshopId)).isEmpty()) {
+            throw new ResourceNotFoundException("Workshop not found");
+        }
+        workshopRepository.saveForUser(userId, workshopId);
+    }
+
+    @Transactional
+    public void removeSavedWorkshop(Long userId, Long workshopId) {
+        workshopRepository.removeSavedForUser(userId, workshopId);
     }
 
     public WorkshopResponse getPublishedWorkshopById(Long id) {
@@ -178,7 +203,7 @@ public class WorkshopService {
             }
         }
 
-        return toResponse(workshop, userStatus, count);
+        return toResponse(workshop, userStatus, count, userId == null ? null : savedIds(userId, List.of(id)).contains(id));
     }
 
     @Transactional
@@ -523,6 +548,10 @@ public class WorkshopService {
     }
 
     private WorkshopResponse toResponse(Workshop w, String userRegistrationStatus, long successfulCount) {
+        return toResponse(w, userRegistrationStatus, successfulCount, null);
+    }
+
+    private WorkshopResponse toResponse(Workshop w, String userRegistrationStatus, long successfulCount, Boolean saved) {
         int remainingSlots = w.getRemainingSlots();
 
         return WorkshopResponse.builder()
@@ -545,7 +574,12 @@ public class WorkshopService {
                 .registrationStartTime(w.getRegistrationStartTime())
                 .registrationEndTime(w.getRegistrationEndTime())
                 .successfulCount(successfulCount)
+                .saved(saved)
                 .build();
+    }
+
+    private Set<Long> savedIds(Long userId, List<Long> ids) {
+        return userId == null || ids.isEmpty() ? Set.of() : Set.copyOf(workshopRepository.findSavedIds(userId, ids));
     }
 
     private Map<Long, String> getUserRegistrationStatuses(Long userId) {

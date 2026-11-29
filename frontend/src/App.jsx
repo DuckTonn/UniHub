@@ -18,6 +18,7 @@ import NotificationsPage from './pages/NotificationsPage';
 
 const RegisterPage = lazy(() => import('./pages/RegisterPage'));
 const ProfilePage = lazy(() => import('./pages/ProfilePage'));
+const UpcomingRegistrationsPage = lazy(() => import('./pages/UpcomingRegistrationsPage'));
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 const StatisticsPage = lazy(() => import('./pages/StatisticsPage'));
 const RoomsPage = lazy(() => import('./pages/RoomsPage'));
@@ -100,6 +101,7 @@ const App = () => {
                                 <Route path="/profile" element={<ProfilePage />} />
                                 <Route path="/workshops" element={<WorkshopListPage />} />
                                 <Route path="/registration-history" element={<RegistrationHistoryPage />} />
+                                <Route path="/registration-history/upcoming" element={<UpcomingRegistrationsPage />} />
                                 <Route path="/notifications" element={<NotificationsPage />} />
                             </Route>
 

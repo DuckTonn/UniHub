@@ -3,11 +3,13 @@ import { formatDateTime, formatDescription, formatPrice, formatWorkshopDate, for
 
 const palettes = ['violet', 'rose', 'blue'];
 
-export default function WorkshopCard({ workshop, index, onOpen }) {
+export default function WorkshopCard({ workshop, index, onOpen, saveAction }) {
     const date = formatWorkshopDate(workshop.startTime);
     const registration = workshop.userRegistrationStatus;
     const status = registration === 'PENDING' ? 'Payment pending' : registration ? 'Registered' : null;
-    const availability = isRegistrationClosed(workshop) ? 'Registration closed'
+    const availability = workshop.status === 'CANCELLED' ? 'Cancelled'
+        : workshop.status === 'COMPLETED' ? 'Completed'
+        : isRegistrationClosed(workshop) ? 'Registration closed'
         : workshop.remainingSlots === 0 ? 'Full'
             : !isRegistrationStarted(workshop) ? 'Registration not started'
                 : workshop.remainingSlots == null ? null : `${workshop.remainingSlots} seats left`;
@@ -36,11 +38,12 @@ export default function WorkshopCard({ workshop, index, onOpen }) {
                             {status || availability}
                         </span>
                     )}
-                    {onOpen ? (
+                    {onOpen && ['CANCELLED', 'COMPLETED'].includes(workshop.status) ? null : onOpen ? (
                         <button type="button" className="workshop-card-action" aria-label={actionLabel} onClick={() => onOpen(workshop)}>{action}</button>
                     ) : (
                         <Link to="/workshops" state={{ workshopId: workshop.id }} className="workshop-card-action" aria-label={actionLabel}>{action}</Link>
                     )}
+                    {saveAction}
                 </div>
             </div>
         </article>
