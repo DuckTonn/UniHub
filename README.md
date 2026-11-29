@@ -65,6 +65,8 @@ curl -f http://localhost/api/test
 
 Mở [UniHub local](http://localhost). Docker chạy Nginx/React, Gateway, Backend, FastAPI, Redis và PostgreSQL của overlay. Overlay này cũng bật xác nhận hoàn tiền sandbox. Nếu cổng 80 đã được dùng, đổi `FRONTEND_PORT` thành `127.0.0.1:18080`, cập nhật `FRONTEND_URL` tương ứng và mở web tại cổng mới. `UNIHUB_ENV_FILE` chỉ định file backend nhận vào container. `--env-file` cung cấp giá trị nội suy cho Compose.
 
+Nếu Docker báo dải IP bị trùng khi chạy song song nhiều stack, đặt cả ba biến `EDGE_SUBNET`, `EDGE_IP_RANGE` và `NGINX_EDGE_IP` theo một subnet còn trống. Dùng `docker network ls` và `docker network inspect` để xem các subnet đã cấp. Ví dụ dùng `172.29.99.0/24`, `172.29.99.128/25` và `172.29.99.2` tương ứng. Giữ IP Nginx trong subnet và ngoài dải cấp phát động.
+
 ### Chạy theo từng module
 
 - **Backend và Gateway.** Dùng JDK 25, PostgreSQL và Redis local. Đặt biến môi trường hoặc tạo `backend/.env` với địa chỉ DB, Redis, khóa JWT và origin web. Chạy `./mvnw spring-boot:run` trong `backend/` hoặc `.\mvnw.cmd spring-boot:run` trên Windows. Gateway là module riêng, có thể chạy `mvn -f gateway/pom.xml spring-boot:run` từ thư mục gốc. Mặc định backend nghe ở 8080 và gateway ở 8081.
