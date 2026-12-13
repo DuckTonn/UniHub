@@ -7,6 +7,11 @@
     <string name="btn_login">Sign In</string>
     <string name="btn_logout">Logout</string>
     <string name="btn_sync">Sync</string>
+    <string name="no_pending_checkins">No check-ins waiting to sync</string>
+    <plurals name="pending_checkins">
+        <item quantity="one">%d check-in waiting to sync</item>
+        <item quantity="other">%d check-ins waiting to sync</item>
+    </plurals>
     <string name="workshops_title">Workshops</string>
     <string name="btn_download">Download QR List</string>
     <string name="btn_scan">Scan QR</string>

@@ -74,6 +74,18 @@
             android:stateListAnimator="@null" />
     </LinearLayout>
 
+    <TextView
+        android:id="@+id/pendingCheckinCount"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:accessibilityLiveRegion="polite"
+        android:background="@color/indigo_100"
+        android:paddingHorizontal="16dp"
+        android:paddingVertical="10dp"
+        android:textColor="@color/indigo_900"
+        android:textSize="14sp"
+        android:visibility="gone" />
+
     <!-- TabLayout for All / Today filtering -->
     <com.google.android.material.tabs.TabLayout
         android:id="@+id/tabLayout"

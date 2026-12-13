@@ -112,6 +112,14 @@ public class WorkshopListActivity extends AppCompatActivity {
         syncProgress = findViewById(R.id.syncProgress);
         btnSyncAll.setOnClickListener(v -> triggerManualSync());
 
+        TextView pendingCheckinCount = findViewById(R.id.pendingCheckinCount);
+        repository.observePendingCheckinCount().observe(this, count -> {
+            pendingCheckinCount.setText(count == 0
+                    ? getString(R.string.no_pending_checkins)
+                    : getResources().getQuantityString(R.plurals.pending_checkins, count, count));
+            pendingCheckinCount.setVisibility(View.VISIBLE);
+        });
+
         loadWorkshops();
     }
 

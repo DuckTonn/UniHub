@@ -2,6 +2,7 @@ package com.example.mobile.data.repository;
 
 import android.content.Context;
 
+import androidx.lifecycle.LiveData;
 import androidx.work.Constraints;
 import androidx.work.NetworkType;
 import androidx.work.OneTimeWorkRequest;
@@ -34,6 +35,10 @@ public class CheckinRepository {
         AppDatabase db = AppDatabase.getDatabase(context);
         this.attendeeDao = db.attendeeDao();
         this.apiService = RetrofitClient.getApiService(context);
+    }
+
+    public LiveData<Integer> observePendingCheckinCount() {
+        return attendeeDao.observePendingCheckinCount();
     }
 
     public void downloadAttendees(long workshopId, final DownloadCallback callback) {

@@ -1,5 +1,6 @@
 package com.example.mobile.data.local;
 
+import androidx.lifecycle.LiveData;
 import androidx.room.Dao;
 import androidx.room.Insert;
 import androidx.room.OnConflictStrategy;
@@ -11,6 +12,8 @@ import java.util.List;
 
 @Dao
 public interface AttendeeDao {
+
+    String PENDING_CHECKIN = "is_checked_in = 1 AND is_synced = 0";
 
     @Query("SELECT * FROM attendees WHERE workshop_id = :workshopId")
     List<AttendeeEntity> getAttendeesByWorkshop(long workshopId);
@@ -29,11 +32,14 @@ public interface AttendeeDao {
             + "AND is_checked_in = 1 AND scanned_at = :scannedAt")
     void acknowledgeScan(String qrCode, long workshopId, String scannedAt);
 
-    @Query("SELECT * FROM attendees WHERE is_checked_in = 1 AND is_synced = 0 AND workshop_id = :workshopId")
+    @Query("SELECT * FROM attendees WHERE " + PENDING_CHECKIN + " AND workshop_id = :workshopId")
     List<AttendeeEntity> getUnsyncedCheckins(long workshopId);
 
-    @Query("SELECT * FROM attendees WHERE is_checked_in = 1 AND is_synced = 0")
+    @Query("SELECT * FROM attendees WHERE " + PENDING_CHECKIN)
     List<AttendeeEntity> getAllUnsyncedCheckins();
+
+    @Query("SELECT COUNT(*) FROM attendees WHERE " + PENDING_CHECKIN)
+    LiveData<Integer> observePendingCheckinCount();
 
     @Query("DELETE FROM attendees WHERE workshop_id = :workshopId AND (is_checked_in = 0 OR is_synced = 1)")
     void deleteReplaceableAttendees(long workshopId);
