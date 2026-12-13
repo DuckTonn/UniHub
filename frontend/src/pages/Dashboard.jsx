@@ -374,6 +374,12 @@ const Dashboard = () => {
                                                             className="w-full px-3 py-1.5 text-left text-xs text-indigo-700 hover:bg-indigo-50">
                                                             Activity log
                                                         </button>
+                                                        {w.price === 0 && (
+                                                            <button type="button" onClick={() => navigate(`/admin/workshops/${w.id}/waitlist`)}
+                                                                className="w-full px-3 py-1.5 text-left text-xs text-indigo-700 hover:bg-indigo-50">
+                                                                Waitlist statistics
+                                                            </button>
+                                                        )}
                                                         <button type="button" onClick={() => navigate(`/admin/workshops/${w.id}/staff`)}
                                                             className="w-full px-3 py-1.5 text-left text-xs text-indigo-700 hover:bg-indigo-50">
                                                             Staffing and handoffs

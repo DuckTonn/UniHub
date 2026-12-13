@@ -2,6 +2,7 @@ package com.unihub.backend.controller;
 
 import com.unihub.backend.service.WorkshopAttendanceExport;
 import com.unihub.backend.service.WorkshopAuditService;
+import com.unihub.backend.service.WorkshopWaitlistService;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
@@ -20,6 +21,12 @@ import org.springframework.web.bind.annotation.*;
 public class WorkshopOperationsController {
     private final WorkshopAttendanceExport export;
     private final WorkshopAuditService audit;
+    private final WorkshopWaitlistService waitlist;
+
+    @GetMapping("/waitlist-summary")
+    public ResponseEntity<WorkshopWaitlistService.AdminSummary> waitlistSummary(@PathVariable @Positive long id) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(waitlist.adminSummary(id));
+    }
 
     @GetMapping("/audit-log")
     public ResponseEntity<WorkshopAuditService.AuditPage> auditLog(@PathVariable @Positive long id,

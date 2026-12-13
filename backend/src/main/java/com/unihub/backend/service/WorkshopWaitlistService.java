@@ -54,7 +54,22 @@ public class WorkshopWaitlistService {
 
     public record Entry(long id, long workshopId, String title, String status,
                         @JsonFormat(shape = JsonFormat.Shape.STRING) OffsetDateTime offerExpiresAt) {}
+    public record AdminSummary(long waiting, long activeOffers, long acceptedOffers, long expiredOffers) {}
     record Offer(String status, Long registrationId) {}
+
+    @Transactional(readOnly = true)
+    public AdminSummary adminSummary(long workshopId) {
+        return jdbc.sql("""
+                SELECT count(*) FILTER (WHERE e.status = 'WAITING') AS waiting,
+                       count(*) FILTER (WHERE e.status = 'OFFERED' AND e.offer_expires_at > statement_timestamp()) AS active_offers,
+                       count(*) FILTER (WHERE e.status = 'ACCEPTED') AS accepted_offers,
+                       count(*) FILTER (WHERE e.status = 'EXPIRED' OR
+                           (e.status = 'OFFERED' AND e.offer_expires_at <= statement_timestamp())) AS expired_offers
+                FROM workshops w LEFT JOIN workshop_waitlist_entries e ON e.workshop_id = w.id
+                WHERE w.id = :workshop GROUP BY w.id
+                """).param("workshop", workshopId).query(AdminSummary.class).optional()
+                .orElseThrow(() -> new ResourceNotFoundException("Workshop not found"));
+    }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public PageResponse<Entry> list(long userId, int page, int size) {

@@ -98,6 +98,10 @@ const adminWorkshopService = {
         return axiosClient.get(`${adminWorkshopUrl}/${id}/audit-log`, { params: { before: before || undefined } });
     },
 
+    getWaitlistSummary(id) {
+        return axiosClient.get(`${adminWorkshopUrl}/${id}/waitlist-summary`);
+    },
+
     /**
      * Get global statistics across all workshops (Admin only).
      */
