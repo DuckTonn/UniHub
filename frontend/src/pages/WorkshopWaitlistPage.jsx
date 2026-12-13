@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import OperationError from '../components/common/OperationError';
 import PaginationControl from '../components/common/PaginationControl';
 import { useReadCache, useReadQuery } from '../context/readQueries';
 import workshopService from '../services/workshopService';
-import { formatDateTime } from '../utils/workshopDisplay';
+import { formatDateTime, formatWorkshopDate } from '../utils/workshopDisplay';
 import './studentExperience.css';
 import './workshopTickets.css';
 import './workshopPlanning.css';
@@ -19,21 +19,65 @@ const statusLabels = {
     CANCELLED: 'Closed',
 };
 
+function offerDeadline(item) {
+    return formatWorkshopDate(item.offerExpiresAt)?.getTime();
+}
+
+function isOfferExpired(item) {
+    return offerDeadline(item) <= Date.now();
+}
+
+function formatRemaining(milliseconds) {
+    const seconds = Math.ceil(Math.max(0, milliseconds) / 1000);
+    return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+}
+
 export default function WorkshopWaitlistPage() {
     const [page, setPage] = useState(0);
     const [busy, setBusy] = useState(false);
     const [message, setMessage] = useState('');
     const [actionError, setActionError] = useState('');
+    const [now, setNow] = useState(Date.now);
+    const refreshedDeadlines = useRef(new Map());
     const cache = useReadCache();
     const read = useCallback(() => workshopService.getWaitlist(page, PAGE_SIZE), [page]);
-    const { data, loading, error, retry } = useReadQuery('workshopWaitlist', [page], read);
+    const { data, loading, error, retry } = useReadQuery('workshopWaitlist', [page], read, { keepDataOnRefresh: true });
 
     useEffect(() => {
         window.addEventListener('focus', retry);
         return () => window.removeEventListener('focus', retry);
     }, [retry]);
 
+    useEffect(() => {
+        const offers = data?.content.filter((item) => item.status === 'OFFERED')
+            .map((item) => ({ id: item.id, deadline: offerDeadline(item) }))
+            .filter(({ deadline }) => deadline !== undefined);
+        if (!offers?.length) return;
+
+        function tick() {
+            const currentTime = Date.now();
+            setNow(currentTime);
+            let refresh = false;
+            let delay = Infinity;
+            for (const { id, deadline } of offers) {
+                const remaining = deadline - currentTime;
+                if (remaining > 0) {
+                    delay = Math.min(delay, remaining, 1000);
+                } else if (refreshedDeadlines.current.get(id) !== deadline) {
+                    refreshedDeadlines.current.set(id, deadline);
+                    refresh = true;
+                }
+            }
+            if (refresh) void retry();
+            if (Number.isFinite(delay)) timer = window.setTimeout(tick, delay);
+        }
+
+        let timer = window.setTimeout(tick, 0);
+        return () => window.clearTimeout(timer);
+    }, [data, retry]);
+
     async function update(item, accept) {
+        if (accept && isOfferExpired(item)) return;
         setBusy(true);
         setMessage('');
         setActionError('');
@@ -78,25 +122,32 @@ export default function WorkshopWaitlistPage() {
                     <>
                         <button type="button" className="student-button" onClick={retry} disabled={busy}>Refresh offers</button>
                         <ul className="upcoming-workshops">
-                            {data.content.map((item) => (
-                                <li key={item.id} className="upcoming-workshop">
-                                    <div className="upcoming-workshop-title">
-                                        <h2>{item.title}</h2>
-                                        <span className="workshop-status">{statusLabels[item.status]}</span>
-                                    </div>
-                                    {item.status === 'OFFERED' && <p>Accept by <time dateTime={item.offerExpiresAt}>
-                                        {formatDateTime(item.offerExpiresAt)}</time> (your local time).</p>}
-                                    <div className="upcoming-workshop-actions">
-                                        {item.status === 'OFFERED' && <button type="button" className="student-button student-button--primary"
-                                            disabled={busy} onClick={() => void update(item, true)}>Accept seat</button>}
-                                        {['WAITING', 'OFFERED'].includes(item.status) && <button type="button" className="student-button"
-                                            disabled={busy} onClick={() => void update(item, false)}>
-                                            {item.status === 'OFFERED' ? 'Decline seat' : 'Leave waitlist'}
-                                        </button>}
-                                        {item.status === 'ACCEPTED' && <Link className="student-button" to="/registration-history/upcoming">Open my tickets</Link>}
-                                    </div>
-                                </li>
-                            ))}
+                            {data.content.map((item) => {
+                                const offered = item.status === 'OFFERED';
+                                const remaining = offerDeadline(item) - now;
+                                const expired = offered && remaining <= 0;
+                                return (
+                                    <li key={item.id} className="upcoming-workshop">
+                                        <div className="upcoming-workshop-title">
+                                            <h2>{item.title}</h2>
+                                            <span className="workshop-status">{statusLabels[expired ? 'EXPIRED' : item.status]}</span>
+                                        </div>
+                                        {offered && !expired && <p>Accept by <time dateTime={item.offerExpiresAt}>
+                                            {formatDateTime(item.offerExpiresAt)}</time> (your local time).
+                                            {Number.isFinite(remaining) && <> <strong role="timer">{formatRemaining(remaining)} remaining</strong></>}
+                                        </p>}
+                                        <div className="upcoming-workshop-actions">
+                                            {offered && <button type="button" className="student-button student-button--primary"
+                                                disabled={busy || expired} onClick={() => void update(item, true)}>Accept seat</button>}
+                                            {(item.status === 'WAITING' || (offered && !expired)) && <button type="button" className="student-button"
+                                                disabled={busy} onClick={() => void update(item, false)}>
+                                                {offered ? 'Decline seat' : 'Leave waitlist'}
+                                            </button>}
+                                            {item.status === 'ACCEPTED' && <Link className="student-button" to="/registration-history/upcoming">Open my tickets</Link>}
+                                        </div>
+                                    </li>
+                                );
+                            })}
                         </ul>
                     </>
                 )}

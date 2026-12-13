@@ -130,6 +130,35 @@ test('joins a full workshop waitlist, accepts an offer, and cancels the free boo
     await expect(page.getByText('You have no confirmed workshops coming up.')).toBeVisible();
 });
 
+test('counts down a seat offer and disables acceptance while refreshing its expired status', async ({ page, studentApi }) => {
+    studentApi.offerSeat('2026-06-15T08:01:05Z');
+    await signInTo(page, '/registration-history/waitlist');
+    const accept = page.getByRole('button', { name: 'Accept seat' });
+    await expect(accept).toBeEnabled();
+    await expect(page.getByRole('timer')).toHaveText('1:05 remaining');
+
+    await page.clock.setFixedTime(new Date('2026-06-15T08:01:04Z'));
+    await expect(page.getByRole('timer')).toHaveText('0:01 remaining');
+
+    const readsBeforeExpiry = studentApi.waitlistReads;
+    let finishRefresh;
+    const refresh = new Promise((resolve) => { finishRefresh = resolve; });
+    studentApi.beforeWaitlistResponse = () => refresh;
+    studentApi.expireSeat();
+    try {
+        await page.clock.setFixedTime(new Date('2026-06-15T08:01:05Z'));
+        await expect(accept).toBeDisabled();
+        await expect.poll(() => studentApi.waitlistReads).toBe(readsBeforeExpiry + 1);
+        await expect(page.getByText('Offer expired', { exact: true })).toBeVisible();
+    } finally {
+        finishRefresh();
+        studentApi.beforeWaitlistResponse = undefined;
+    }
+
+    await expect(accept).toHaveCount(0);
+    await expect(page.getByText('Offer expired', { exact: true })).toBeVisible();
+});
+
 test('saves workshop feedback from booking history and downloads the attendance certificate', async ({ page, studentApi }) => {
     studentApi.prepareFollowup();
     await signInTo(page, '/registration-history');

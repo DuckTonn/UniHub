@@ -26,7 +26,7 @@ export function createReadCache() {
                 if (!group.size) listeners.delete(key);
             };
         },
-        load(key, read, force = false) {
+        load(key, read, force = false, keepDataOnRefresh = false) {
             const current = entries.get(key);
             if (current?.status === 'loading'
                 || (!force && current?.status === 'ready' && Date.now() < current.expiresAt)) return;
@@ -35,7 +35,9 @@ export function createReadCache() {
                 const removable = [...entries.keys()].find((entryKey) => !listeners.has(entryKey));
                 if (removable !== undefined) entries.delete(removable);
             }
-            const pending = { status: 'loading' };
+            const pending = keepDataOnRefresh && current?.status === 'ready'
+                ? { status: 'loading', data: current.data }
+                : { status: 'loading' };
             publish(key, pending);
             return Promise.resolve().then(read).then(
                 (data) => {
@@ -62,12 +64,12 @@ export function useReadCache() {
     return useContext(ReadQueriesContext);
 }
 
-export function useReadQuery(resource, params, read) {
+export function useReadQuery(resource, params, read, { keepDataOnRefresh = false } = {}) {
     const cache = useReadCache();
     const key = `${resource}:${JSON.stringify(params)}`;
     const subscribe = useCallback((callback) => cache.subscribe(key, callback), [cache, key]);
     const snapshot = useCallback(() => cache.get(key), [cache, key]);
-    const retry = useCallback(() => cache.load(key, read, true), [cache, key, read]);
+    const retry = useCallback(() => cache.load(key, read, true, keepDataOnRefresh), [cache, key, read, keepDataOnRefresh]);
     const state = useSyncExternalStore(subscribe, snapshot);
 
     useEffect(() => {

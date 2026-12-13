@@ -13,7 +13,7 @@ const times = {
 
 export const test = base.extend({
     studentApi: async ({ page }, provide) => {
-        const calls = { logins: [], registrations: [], payments: [], read: [] };
+        const calls = { logins: [], registrations: [], payments: [], read: [], waitlistReads: 0 };
         const workshops = [
             { id: 1, title: 'Design Thinking Studio', price: 0, remainingSlots: 8 },
             { id: 2, title: 'Mobile App Prototyping', price: 99000, remainingSlots: 4, userRegistrationStatus: 'PENDING' },
@@ -83,6 +83,8 @@ export const test = base.extend({
                 return paginate(registrations.filter((item) => item.status !== 'PENDING'));
             }
             if (method === 'GET' && path === '/me/workshop-waitlist') {
+                calls.waitlistReads += 1;
+                await calls.beforeWaitlistResponse?.();
                 return paginate(waitlistEntry ? [waitlistEntry] : []);
             }
             if (method === 'GET' && path === '/me/registrations/3/followup' && followup) return reply(followup);
@@ -177,8 +179,11 @@ export const test = base.extend({
         calls.verifyHostedPayment = () => {
             Object.assign(registrations[0], { status: 'SUCCESS', qrCode: 'QR-E2E-HOSTED' });
         };
-        calls.offerSeat = () => {
-            Object.assign(waitlistEntry, { status: 'OFFERED', offerExpiresAt: '2026-06-15T08:15:00Z' });
+        calls.offerSeat = (offerExpiresAt = '2026-06-15T08:15:00Z') => {
+            waitlistEntry = { id: 91, workshopId: 3, title: workshops[2].title, status: 'OFFERED', offerExpiresAt };
+        };
+        calls.expireSeat = () => {
+            waitlistEntry.status = 'EXPIRED';
         };
         calls.prepareFollowup = () => {
             registrations.push(booking(workshops[2], {
