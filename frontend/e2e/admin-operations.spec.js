@@ -5,6 +5,39 @@ const workshop = { id: 31, title: 'Campus Lab', status: 'DRAFT', price: 90000, r
 const requestId = '0123456789abcdef0123456789abcdef';
 const envelope = (content) => ({ content, page: 0, totalElements: content.length, totalPages: content.length ? 1 : 0 });
 
+test('admin sees workshop waitlist totals and refreshes them when an offer expires', async ({ page }) => {
+    let expired = false;
+    await page.addInitScript(() => {
+        localStorage.setItem('access_token', 'fixture-admin');
+        localStorage.setItem('role', 'ADMIN');
+        localStorage.setItem('user_id', '9');
+    });
+    await page.route('**/api/v1/**', (route) => {
+        const { pathname } = new URL(route.request().url());
+        if (pathname.endsWith('/auth/me')) return route.fulfill({ json: { userId: 9, role: 'ADMIN' } });
+        if (pathname.endsWith('/admin/workshops')) return route.fulfill({ json: envelope([{ ...workshop, price: 0 }]) });
+        if (pathname.endsWith('/admin/workshops/31/waitlist-summary')) {
+            return route.fulfill({ json: { waiting: 5, activeOffers: expired ? 0 : 1, acceptedOffers: 2,
+                expiredOffers: expired ? 4 : 3 } });
+        }
+        return route.fulfill({ status: 404 });
+    });
+    await page.goto('/admin');
+    await page.getByRole('button', { name: 'Actions for Campus Lab' }).click();
+    await page.getByRole('button', { name: 'Waitlist statistics' }).click();
+    await expect(page.getByRole('heading', { name: 'Waitlist statistics' })).toBeVisible();
+    const totals = page.getByRole('region', { name: 'Waitlist totals' });
+    await expect(totals).toContainText(/Waiting\s*5/);
+    await expect(totals).toContainText(/Active offers\s*1/);
+    await expect(totals).toContainText(/Accepted offers\s*2/);
+    await expect(totals).toContainText(/Expired offers\s*3/);
+    expired = true;
+    await page.getByRole('button', { name: 'Refresh totals' }).click();
+    await expect(totals).toContainText(/Active offers\s*0/);
+    await expect(totals).toContainText(/Expired offers\s*4/);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize().width);
+});
+
 test('admin assigns STAFF, enables pilot access, and approves an offline handoff', async ({ page }) => {
     let assigned = false;
     let required = false;

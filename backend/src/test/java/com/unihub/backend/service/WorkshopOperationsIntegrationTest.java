@@ -21,7 +21,8 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = "app.scheduled-maintenance.enabled=false")
 class WorkshopOperationsIntegrationTest {
     private static final String REQUEST_ID = "abc123abc123abc123abc123abc123ab";
     @LocalServerPort private int port;
@@ -33,6 +34,52 @@ class WorkshopOperationsIntegrationTest {
     @Autowired private WorkshopAuditService audit;
     @Autowired private TransactionTemplate transaction;
     private final HttpClient http = HttpClient.newHttpClient();
+
+    @Test
+    void summarizesExpiredOffersBeforeMaintenanceAndRestrictsAccessToAdmins() throws Exception {
+        long workshop = workshops.createWorkshop(request()).getId();
+        long otherWorkshop = workshops.createWorkshop(request()).getId();
+        long admin = user("ADMIN", "QA Admin", null);
+        long staff = user("STAFF", "QA Staff", null);
+        long student = user("STUDENT", "QA Student", null);
+        long acceptedStudent = user("STUDENT", "QA Accepted", null);
+        register(workshop, acceptedStudent, false, "SUCCESS");
+        jdbc.update("""
+                INSERT INTO workshop_waitlist_entries (workshop_id, user_id, status, offer_expires_at, registration_id)
+                VALUES (?, ?, 'WAITING', NULL, NULL),
+                       (?, ?, 'OFFERED', statement_timestamp() + interval '10 minutes', NULL),
+                       (?, ?, 'OFFERED', statement_timestamp(), NULL),
+                       (?, ?, 'EXPIRED', statement_timestamp() - interval '1 minute', NULL),
+                       (?, ?, 'ACCEPTED', statement_timestamp(),
+                           (SELECT id FROM registrations WHERE workshop_id = ? AND user_id = ?)),
+                       (?, ?, 'WAITING', NULL, NULL),
+                       (?, ?, 'LEFT', NULL, NULL)
+                """, workshop, student, workshop, user("STUDENT", "QA Active", null),
+                workshop, user("STUDENT", "QA Just Expired", null), workshop, user("STUDENT", "QA Expired", null),
+                workshop, acceptedStudent, workshop, acceptedStudent, otherWorkshop, student, workshop, student);
+
+        String endpoint = "/api/v1/admin/workshops/" + workshop + "/waitlist-summary";
+        assertThat(call("GET", endpoint, staff, "STAFF", null).statusCode()).isEqualTo(403);
+        assertThat(call("GET", endpoint, student, "STUDENT", null).statusCode()).isEqualTo(403);
+        var response = call("GET", endpoint, admin, "ADMIN", null);
+        assertThat(response.statusCode()).isEqualTo(200);
+        assertThat(response.headers().firstValue("Cache-Control").orElse("")).contains("no-store");
+        assertThat(json.readTree(response.body())).isEqualTo(json.readTree("""
+                {"waiting":1,"activeOffers":1,"acceptedOffers":1,"expiredOffers":2}
+                """));
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM workshop_waitlist_entries WHERE workshop_id = ? AND status = 'OFFERED'
+                """, Long.class, workshop)).isEqualTo(2);
+
+        long emptyWorkshop = workshops.createWorkshop(request()).getId();
+        var empty = call("GET", "/api/v1/admin/workshops/" + emptyWorkshop + "/waitlist-summary", admin, "ADMIN", null);
+        assertThat(empty.statusCode()).isEqualTo(200);
+        assertThat(json.readTree(empty.body())).isEqualTo(json.readTree("""
+                {"waiting":0,"activeOffers":0,"acceptedOffers":0,"expiredOffers":0}
+                """));
+        assertThat(call("GET", "/api/v1/admin/workshops/9223372036854775807/waitlist-summary", admin, "ADMIN", null)
+                .statusCode()).isEqualTo(404);
+    }
 
     @Test
     void exportsAllFilteredRowsWithAdminAuthorizationAndRecordsNoStudentDetailsInAudit() throws Exception {
